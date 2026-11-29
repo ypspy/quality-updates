@@ -374,10 +374,6 @@ def record_failure(path: Path, row: dict) -> None:
     _write_jsonl(path, rows)
 
 
-def record_pending(path: Path, row: dict) -> None:
-    record_failure(path, row)
-
-
 def forbidden_urls(path: Path) -> set[str]:
     return {row["url"] for row in _read_jsonl(path) if row.get("http_status") == 403 and row.get("url")}
 
@@ -1644,7 +1640,6 @@ def collect_posts(
     fetch_text,
     start: date,
     end: date,
-    pending: list | None = None,
     notes: list | None = None,
 ) -> list[DecisionPost]:
     posts: list[DecisionPost] = []
@@ -1783,10 +1778,9 @@ def run_minutes(
         return 2, text, []
     written: list[Path] = []
     restores: list[tuple[Path, bytes]] = []
-    pending_rows: list[dict] = []
     year_notes: list[str] = []
     try:
-        posts = collect_posts(fetch_text, *window, pending_rows, year_notes)
+        posts = collect_posts(fetch_text, *window, year_notes)
         pending = pending_downloads(text, posts)
         for url, relative in pending:
             dest = downloads / relative
@@ -1802,10 +1796,6 @@ def run_minutes(
     except Exception:
         _rollback(downloads, written, restores)
         return 1, text, []
-    if pending_rows:
-        pending_path = downloads / "sanctions" / "_pending-conversion.jsonl"
-        for row in pending_rows:
-            record_pending(pending_path, row)
     return 0, updated, report
 
 
@@ -1973,38 +1963,6 @@ def _existing_minutes_match(
     return real == provisional
 
 
-def _pending_row(
-    *,
-    board: str,
-    name: str,
-    url: str,
-    page_url: str,
-    post_id: str,
-    post_key: tuple[int, str, str, int],
-    bundle: bool,
-) -> dict:
-    """대기 행. 파일명에 연도가 있으면 그 회의 폴더를, 연도 없는 묶음 파일은 빈 값(검토)을 적는다."""
-    name_key = minutes_key_from_filename(name, post_key)
-    if name_key is not None:
-        meeting_folder, source = sanction_folder(name_key), "filename"
-    elif bundle:
-        meeting_folder, source = "", "review"
-    else:
-        meeting_folder, source = sanction_folder(post_key), "post"
-    return {
-        "board": board,
-        "bundle": bundle,
-        "filename": name,
-        "key_source": source,
-        "meeting_folder": meeting_folder,
-        "page_url": page_url,
-        "post_id": post_id,
-        "reason": "not-pdf",
-        "ts": _now_iso(),
-        "url": url,
-    }
-
-
 def _pdf_stems(names: list[str]) -> set[str]:
     return {name.rsplit(".", 1)[0] for name in names if name.lower().endswith(".pdf")}
 
@@ -2078,7 +2036,6 @@ def run_backfill(
     selected = [item for item in BOARD_URLS.items() if board in (None, item[0])]
     state_path = downloads / "sanctions" / "_backfill-state.json"
     failure_path = downloads / "sanctions" / "_failed-downloads.jsonl"
-    pending_path = downloads / "sanctions" / "_pending-conversion.jsonl"
     if read_text is None:
         if not dry_run:
             require_pdf_text_reader()
@@ -2171,27 +2128,10 @@ def run_backfill(
                         minutes.append((name, url))
                     elif lowered.endswith(".zip"):
                         zips.append((name, url))
-                pending_rows: list[tuple[str, str]] = []
-
-                def write_pendings() -> None:
-                    for name, url in pending_rows:
-                        record_pending(
-                            pending_path,
-                            _pending_row(
-                                board=label,
-                                name=name,
-                                url=url,
-                                page_url=page_url,
-                                post_id=post_id,
-                                post_key=key,
-                                bundle=bundle,
-                            ),
-                        )
 
                 if not minutes and not zips:
                     skipped += 1
                     if not dry_run:
-                        write_pendings()
                         _mark_done(state, post_id, page, label, page_url)
                         state["pages"][label] = last_page
                         save_backfill_state(state_path, state)
@@ -2201,11 +2141,12 @@ def run_backfill(
                 files += len(minutes) + len(zips)
                 if dry_run:
                     if bundle:
-                        report.append(f"bundle {label} {post_id} 의사록 PDF {len(minutes)}개는 회의일을 읽어 나눈다")
+                        report.append(
+                            f"bundle {label} {post_id} 의사록 {len(minutes)}개는 회의일을 읽어 나눈다"
+                        )
                     continue
                 failed = False
                 wrote = False
-                write_pendings()
                 sanctions = downloads / "sanctions"
                 placed_keys: list[tuple[int, str, str, int]] = []
                 for name, url in minutes:

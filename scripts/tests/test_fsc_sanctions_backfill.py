@@ -1019,8 +1019,6 @@ def test_pdf_minutes_suppress_hwp_pending_and_success_clears_failure(tmp_path):
     text = failed.read_text(encoding="utf-8") if failed.is_file() else ""
     assert pdf_url not in text
 
-    pending_rows: list[dict] = []
-
     def regular_fetch(url: str) -> str:
         if "curPage=1" in url and "no020102" in url:
             return listing
@@ -1030,9 +1028,8 @@ def test_pdf_minutes_suppress_hwp_pending_and_success_clears_failure(tmp_path):
             return detail
         raise AssertionError(url)
 
-    posts = asm.collect_posts(regular_fetch, date(2008, 1, 1), date(2008, 12, 31), pending_rows)
+    posts = asm.collect_posts(regular_fetch, date(2008, 1, 1), date(2008, 12, 31))
     assert posts and posts[0].pdf_url
-    assert pending_rows == []
 
 
 def test_readme_is_tracked_and_originals_stay_ignored():
@@ -1143,8 +1140,7 @@ def test_collect_posts_keeps_hoeuirok_and_mul_committee_hwp_minutes():
             return sfc_detail
         raise AssertionError(url)
 
-    pending: list = []
-    posts = collect_posts(fetch_text, date(2009, 8, 26), date(2012, 9, 10), pending)
+    posts = collect_posts(fetch_text, date(2009, 8, 26), date(2012, 9, 10))
     assert posts == [
         DecisionPost(
             2009,
@@ -1167,4 +1163,3 @@ def test_collect_posts_keeps_hoeuirok_and_mul_committee_hwp_minutes():
             "https://fsc.go.kr/no020102/28768",
         ),
     ]
-    assert pending == []
