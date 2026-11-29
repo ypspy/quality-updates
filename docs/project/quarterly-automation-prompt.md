@@ -17,7 +17,7 @@ Timing: only run for a calendar quarter whose update instant (next month day 5 0
 
 Do:
 1. Confirm target year/quarter from the calendar.
-2. Lane A: crawl.py (dry-run recommended first), then curation markers, quality-updates-writer SUMMARIZE, nav/index draft, prepare_deploy, export_corpus --strict, validation gates.
+2. Lane A: crawl.py (dry-run recommended first), then curation markers, fetch_attachments.py so every page attachment is saved and marked, quality-updates-writer SUMMARIZE (read every marked attachment fully, then summarize), nav/index draft, prepare_deploy, export_corpus --strict, validation gates.
 3. Lane B: crawl_fss_replies.py (limit 1 smoke then full as existing CLI).
 4. Lane C: crawl_kasb_replies.py.
 5. Lane D: ingest publicly available FSC/SFC agendas/decisions/minutes; attach_sanction_minutes as needed. Do not force unpublished minutes on the same day; on this run also do 1d′ for the previous quarter’s still-missing D items.

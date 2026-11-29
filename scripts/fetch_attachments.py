@@ -1,14 +1,13 @@
 # -*- coding: utf-8 -*-
-"""Download attachments for summary-needed items and record source markers.
+"""Download every attachment for summary-needed items and record source markers.
 
 Run after ``auto_curate.py`` has classified a quarter file. Items marked
 ``<!-- skip -->`` or ``<!-- no_summary -->`` (link-only), and items that already
 have a summary note, are left alone. Bare links use the same classification as
 ``auto_curate.py``.
 
-HWP/HWPX files are saved only when no PDF of the same document was offered.
-The owner converts those files to PDF in Naver Whale. This script does not
-convert Hangul documents.
+Every attachment on the page is saved and linked with ``<!-- source: … -->``.
+This script does not convert file formats.
 
 Example::
 
@@ -55,11 +54,11 @@ class RunSummary:
     def stdout_line(self) -> str:
         pdfs = sum(len(item.pdfs) for item in self.reports)
         hwps = sum(len(item.hwps) for item in self.reports)
+        others = sum(len(item.others) for item in self.reports)
         failed = sum(1 for item in self.reports if item.errors)
-        skipped = sum(len(item.skipped_hwp) for item in self.reports)
         return (
             f"대상 {len(self.reports)}건 · PDF {pdfs}건 · "
-            f"수동 변환 HWP {hwps}건 · PDF와 같아 건너뛴 HWP {skipped}건 · "
+            f"HWP {hwps}건 · 기타 {others}건 · "
             f"실패 {failed}건 · 마커 갱신 {self.updated}건"
         )
 
@@ -103,7 +102,6 @@ def render_report(md_path: Path, reports: list[ItemReport]) -> str:
     pdf_rows = [item for item in reports if item.pdfs]
     hwp_rows = [item for item in reports if item.hwps]
     other_rows = [item for item in reports if item.others]
-    skipped_rows = [item for item in reports if item.skipped_hwp]
     failed_rows = [item for item in reports if item.errors]
     lines = [
         "# 첨부 다운로드 보고",
@@ -111,8 +109,7 @@ def render_report(md_path: Path, reports: list[ItemReport]) -> str:
         f"- 분기 파일: `{md_path.as_posix()}`",
         f"- 대상: {len(reports)}건",
         "",
-        "HWP/HWPX 변환은 네이버 웨일에서 PDF로 저장한 뒤, 그 PDF를 같은 항목의 source 마커로 연결한다.",
-        "이 스크립트는 한글 파일을 PDF로 변환하지 않는다.",
+        "페이지의 첨부 파일을 모두 받아 source 마커로 연결한다.",
         "",
         "## 받은 PDF",
         "",
@@ -125,6 +122,15 @@ def render_report(md_path: Path, reports: list[ItemReport]) -> str:
             lines.append(f"  - {item.url}")
             for ref in item.pdfs:
                 lines.append(f"  - `{ref}`")
+    lines.extend(["", "## 받은 HWP/HWPX", ""])
+    if not hwp_rows:
+        lines.append("- 없음")
+    else:
+        for item in hwp_rows:
+            lines.append(f"- {item.date} {item.title}")
+            lines.append(f"  - {item.url}")
+            for ref in item.hwps:
+                lines.append(f"  - `{ref}`")
     lines.extend(["", "## 그 밖 첨부", ""])
     lines.append("PDF·HWP가 아닌 저장 파일(zip, 오피스 문서 등)이다.")
     lines.append("")
@@ -136,26 +142,6 @@ def render_report(md_path: Path, reports: list[ItemReport]) -> str:
             lines.append(f"  - {item.url}")
             for ref in item.others:
                 lines.append(f"  - `{ref}`")
-    lines.extend(["", "## 수동 변환 필요 (네이버 웨일)", ""])
-    lines.append("같은 문서의 PDF가 없는 HWP/HWPX만 적는다.")
-    lines.append("")
-    if not hwp_rows:
-        lines.append("- 없음")
-    else:
-        for item in hwp_rows:
-            lines.append(f"- {item.date} {item.title}")
-            lines.append(f"  - {item.url}")
-            for ref in item.hwps:
-                lines.append(f"  - `{ref}`")
-    lines.extend(["", "## PDF와 같아 건너뛴 HWP", ""])
-    lines.append("같은 첨부의 PDF를 받았으므로 한글 파일은 저장하지 않았다.")
-    lines.append("")
-    if not skipped_rows:
-        lines.append("- 없음")
-    else:
-        for item in skipped_rows:
-            listed = ", ".join(f"`{name}`" for name in item.skipped_hwp)
-            lines.append(f"- {item.date} {item.title} — {listed}")
     lines.extend(["", "## 다운로드 실패", ""])
     if not failed_rows:
         lines.append("- 없음")

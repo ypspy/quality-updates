@@ -137,7 +137,7 @@ Agent 담당: crawl·질의회신·제재/회의록 공개분 입수·큐레이�
 - **커밋**: 사용자가 요청할 때만. `quality-updates-writer`는 RIGID 스킬이다.
 - **SUMMARIZE 슬림** (요약 시): `gold-excerpts` + 분기 md ±80줄 윈도우 + REFERENCE 온디맨드; 재주입 금지 — [spec](docs/superpowers/specs/2026-07-23-summarize-slim-design.md)
 - **코퍼스 소비**: 다른 Agent는 MCP만 읽는다. 소비 경로로 `docs/quality-updates/`를 grep하지 않는다. 큐레이션·요약·nav 쓰기는 생산 레인만.
-- **첨부**: 여러 건이면 모두 붙인다. hwp와 pdf가 함께 있으면 pdf만 받는다 (C-011).
+- **첨부**: 요약 대상 페이지의 첨부 파일을 **모두** 받는다. 받은 첨부를 **끝까지** 읽은 뒤 요약한다.
 - **날짜·요약**: 게시판 날짜와 원문 날짜가 다르면 원문 날짜. 출처 없는 요약은 점검한다 (C-022). 큐레이션 세부 규칙은 [docs/project/curation-rules.md](docs/project/curation-rules.md).
 - **비밀값**: 토큰·키·비밀번호·환경변수 값을 기록·커밋·PR·이슈에 넣지 않는다. 이름은 `.env.example`만.
 - **Markdown lint**: `docs/` 아래 `.md`를 작성하거나 수정한 뒤 `npm run lint:md`를 실행한다. 실패하면 보고된 오류를 모두 고치고, 통과할 때까지 다시 실행한다. `.markdownlint.json` 규칙을 끄거나 오류 파일을 검사에서 빼지 않는다. 줄 끝 공백은 일괄로 지우지 않는다. 공백 2칸은 Markdown 하드 줄바꿈일 수 있으니 그 줄과 앞뒤를 보고 고친다.
