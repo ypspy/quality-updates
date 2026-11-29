@@ -53,7 +53,7 @@ def kasb_file_proxy():
 
 @bp.route("/api/source/download_page_attachments", methods=["POST"])
 def download_page_attachments():
-    """원문 페이지의 첨부를 모두 받아 downloads에 저장한다. HWP는 같은 PDF가 있으면 받지 않는다."""
+    """원문 페이지의 첨부를 모두 받아 downloads에 저장한다."""
     data = request.get_json(silent=True) or {}
     url = (data.get("url") or "").strip()
     if not url:

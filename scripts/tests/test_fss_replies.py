@@ -126,8 +126,8 @@ def test_extract_pdf_and_leave_hangul_pending():
     assert "Hello Reply" in text
     text, status = fss_replies.extract_saved("empty.pdf", EMPTY_PDF)
     assert status == "empty"
-    assert fss_replies.extract_saved("note.hwp", b"RAW-HWP")[1] == "pending_whale"
-    assert fss_replies.extract_saved("note.hwpx", b"RAW-HWPX")[1] == "pending_whale"
+    assert fss_replies.extract_saved("note.hwp", b"RAW-HWP")[1] == "pending_extract"
+    assert fss_replies.extract_saved("note.hwpx", b"RAW-HWPX")[1] == "pending_extract"
 
 
 def _list_table(rows_html: str) -> str:
@@ -242,7 +242,7 @@ def test_pdf_only_is_ok(tmp_path):
     assert calls["file"] == [("200442", "PDF1", "1")]
 
 
-def test_pdf_and_hwp_keeps_pdf_only(tmp_path):
+def test_pdf_and_hwp_keeps_both(tmp_path):
     files = _file_link("note.pdf", "PDF1", "1") + _file_link("note.hwp", "HWP1", "2")
     row = _item_row("12", "B0000132", "200442", "같이 있음 (회신일 `24.3.4.)", files)
     detail = _detail("같이 있음 (회신일 `24.3.4.)", "안내", f"<li>{files}</li>")
@@ -255,14 +255,13 @@ def test_pdf_and_hwp_keeps_pdf_only(tmp_path):
     assert result["saved"] == 1
     folder = tmp_path / "B0000132" / "12"
     assert (folder / "note.pdf").is_file()
-    assert not (folder / "note.hwp").exists()
+    assert (folder / "note.hwp").is_file()
     meta = _meta((folder / "item.md").read_text(encoding="utf-8"))
-    assert meta["extract_status"] == "ok"
-    assert [item["name"] for item in meta["attachments"]] == ["note.pdf"]
-    assert calls["file"] == [("200442", "PDF1", "1")]
+    assert [item["name"] for item in meta["attachments"]] == ["note.pdf", "note.hwp"]
+    assert calls["file"] == [("200442", "PDF1", "1"), ("200442", "HWP1", "2")]
 
 
-def test_hwp_only_is_pending_whale_and_keeps_bytes(tmp_path):
+def test_hwp_only_keeps_bytes_and_marks_extract(tmp_path):
     row = _item_row(
         "189689",
         "B0000132",
@@ -286,10 +285,12 @@ def test_hwp_only_is_pending_whale_and_keeps_bytes(tmp_path):
     assert (folder / "note.hwp").read_bytes() == b"RAW-HWP"
     text = (folder / "item.md").read_text(encoding="utf-8")
     meta = _meta(text)
-    assert meta["extract_status"] == "pending_whale"
-    assert meta["attachments"][0]["extract_status"] == "pending_whale"
+    assert meta["extract_status"] == "pending_extract"
+    assert meta["attachments"][0]["extract_status"] == "pending_extract"
     body = text.split("---", 2)[2]
-    assert "pending_whale\nWhale 변환 대기" in body
+    assert "pending_extract" in body
+    assert "추출 대기" in body
+    assert "Whale" not in body
     assert calls["file"] == [("200442", "HWP1", "1")]
     again, calls_again = _crawl(
         tmp_path,
@@ -319,12 +320,12 @@ def test_empty_pdf_status_is_empty(tmp_path):
     assert meta["reply_date"] == "2025-01-09"
 
 
-def test_retry_failed_skips_pending_whale_and_retries_failed_and_empty(tmp_path):
+def test_retry_failed_skips_pending_extract_and_retries_failed_and_empty(tmp_path):
     pending = tmp_path / "B0000132" / "21"
     failed = tmp_path / "B0000132" / "22"
     empty = tmp_path / "B0000132" / "23"
     for directory, status, filename in (
-        (pending, "pending_whale", "a.hwp"),
+        (pending, "pending_extract", "a.hwp"),
         (failed, "failed", "b.pdf"),
         (empty, "empty", None),
     ):
@@ -580,7 +581,7 @@ def test_real_list_stops_after_empty_page(tmp_path):
     )
     assert seen_pages == [1, 2]
     assert result["saved"] == 10
-    assert all(record_status == "pending_whale" for record_status in (
+    assert all(record_status == "pending_extract" for record_status in (
         _meta((tmp_path / "B0000132" / ntt / "item.md").read_text(encoding="utf-8"))["extract_status"]
         for ntt in [path.name for path in (tmp_path / "B0000132").iterdir()]
     ))
@@ -735,7 +736,7 @@ def _compose(row_standards, detail_standards, title, notice, filenames=()):
     sections = []
     for name in filenames:
         ref = fss_replies.AttachmentRef(name, "ID", "1", "200443")
-        sections.append((ref, name, "", "pending_whale"))
+        sections.append((ref, name, "", "pending_extract"))
     text = fss_replies.compose_item(row, detail, sections, "2026-11-12T09:00:00+09:00")
     return _meta(text)["standards"]
 
@@ -845,14 +846,14 @@ def test_refresh_standards_rewrites_front_matter_and_manifest(tmp_path):
                 "name": "(수정) 2004-100 일반기업회계기준 제6장 문단25 및 26의 적용 적합 여부.hwp",
                 "atch_file_id": "ABC",
                 "file_sn": "2",
-                "extract_status": "pending_whale",
+                "extract_status": "pending_extract",
             }
         ],
         "fetched_at": "2026-11-12T14:03:34.486978+09:00",
-        "extract_status": "pending_whale",
+        "extract_status": "pending_extract",
     }
     gaap_notice = "일반기업회계기준 도입에 따른 기존 질의회신 정비작업의 일환으로 수정"
-    gaap_tail = "\n## 첨부: (수정) 2004-100 일반기업회계기준 제6장 문단25 및 26의 적용 적합 여부.hwp\n\npending_whale\nWhale 변환 대기\n"
+    gaap_tail = "\n## 첨부: (수정) 2004-100 일반기업회계기준 제6장 문단25 및 26의 적용 적합 여부.hwp\n\npending_extract\n추출 대기\n"
     gaap_text = _item_markdown(gaap_meta, gaap_notice, gaap_tail)
     (gaap / "item.md").write_text(gaap_text, encoding="utf-8")
     kifr_meta = {
@@ -867,12 +868,12 @@ def test_refresh_standards_rewrites_front_matter_and_manifest(tmp_path):
         "published_date": "2025-01-09",
         "page_url": "https://www.fss.or.kr/fss/bbs/B0000132/view.do?nttId=189689&menuNo=200442",
         "attachments": [
-            {"name": "keep.hwp", "atch_file_id": "K", "file_sn": "1", "extract_status": "pending_whale"}
+            {"name": "keep.hwp", "atch_file_id": "K", "file_sn": "1", "extract_status": "pending_extract"}
         ],
         "fetched_at": "2026-11-12T12:57:50.899766+09:00",
-        "extract_status": "pending_whale",
+        "extract_status": "pending_extract",
     }
-    kifr_text = _item_markdown(kifr_meta, "(없음)", "\n## 첨부: keep.hwp\n\npending_whale\nWhale 변환 대기\n")
+    kifr_text = _item_markdown(kifr_meta, "(없음)", "\n## 첨부: keep.hwp\n\npending_extract\n추출 대기\n")
     (kifr / "item.md").write_text(kifr_text, encoding="utf-8")
     first = {
         "board": "B0000132",
@@ -882,7 +883,7 @@ def test_refresh_standards_rewrites_front_matter_and_manifest(tmp_path):
         "title": kifr_meta["title"],
         "reply_date": "2024-12-27",
         "published_date": "2025-01-09",
-        "extract_status": "pending_whale",
+        "extract_status": "pending_extract",
         "path": "B0000132/189689/item.md",
         "error": None,
     }
@@ -894,7 +895,7 @@ def test_refresh_standards_rewrites_front_matter_and_manifest(tmp_path):
         "title": gaap_meta["title"],
         "reply_date": "2008-12-24",
         "published_date": "2008-12-24",
-        "extract_status": "pending_whale",
+        "extract_status": "pending_extract",
         "path": "B0000133/43613/item.md",
         "error": None,
     }
@@ -913,7 +914,7 @@ def test_refresh_standards_rewrites_front_matter_and_manifest(tmp_path):
     meta = _meta(rewritten)
     assert meta["standards"] == ["기업회계기준서 제8호(유가증권)", "일반기업회계기준 제6장"]
     assert meta["fetched_at"] == gaap_meta["fetched_at"]
-    assert meta["extract_status"] == "pending_whale"
+    assert meta["extract_status"] == "pending_extract"
     assert meta["attachments"] == gaap_meta["attachments"]
     assert "문단" not in " ".join(meta["standards"])
     assert (gaap / "note.hwp").read_bytes() == b"RAW-HWP"
@@ -1043,13 +1044,13 @@ def _archive_item(
     notice: str = "(없음)",
     attachments=None,
     sections: str | None = None,
-    item_status: str = "pending_whale",
+    item_status: str = "pending_extract",
 ) -> Path:
     folder = archive / board / ntt_id
     folder.mkdir(parents=True, exist_ok=True)
     if attachments is None:
         attachments = [
-            {"name": filename, "atch_file_id": "ID", "file_sn": "1", "extract_status": "pending_whale"}
+            {"name": filename, "atch_file_id": "ID", "file_sn": "1", "extract_status": "pending_extract"}
         ]
     meta = {
         "board": board,
@@ -1067,7 +1068,7 @@ def _archive_item(
         "extract_status": item_status,
     }
     if sections is None:
-        sections = f"\n## 첨부: {filename}\n\npending_whale\nWhale 변환 대기\n"
+        sections = f"\n## 첨부: {filename}\n\npending_extract\n추출 대기\n"
     text = _item_markdown(meta, notice, sections)
     (folder / "item.md").write_text(text, encoding="utf-8")
     record = {
@@ -1170,7 +1171,7 @@ def test_extract_local_hwp_success_updates_section_and_manifest(tmp_path):
     assert meta["standards"] == ["K-IFRS 제1109호"]
     assert "상세 안내 문장" in text
     assert "첫째 문단" in text
-    assert "pending_whale" not in text.split("---", 2)[2]
+    assert "pending_extract" not in text.split("---", 2)[2]
     assert "color" not in text.split("## 첨부:", 1)[1].lower()
     assert (folder / "note.hwp").read_bytes() == b"RAW-HWP"
     assert sorted(path.name for path in folder.iterdir()) == ["item.md", "note.hwp"]
@@ -1200,16 +1201,16 @@ def test_extract_local_missing_file_stays_pending(tmp_path):
     assert result["failed"] == 0
     text = (folder / "item.md").read_text(encoding="utf-8")
     meta = _meta(text)
-    assert meta["extract_status"] == "pending_whale"
-    assert meta["attachments"][0]["extract_status"] == "pending_whale"
-    assert "pending_whale\nWhale 변환 대기" in text
+    assert meta["extract_status"] == "pending_extract"
+    assert meta["attachments"][0]["extract_status"] == "pending_extract"
+    assert "pending_extract\n추출 대기" in text
     assert sorted(path.name for path in folder.iterdir()) == before
 
 
 def test_extract_local_timeout_and_failure_keep_parsed_sibling(tmp_path):
     sections = (
         "\n## 첨부: done.hwp\n\n이미 있는 본문\n"
-        "\n## 첨부: slow.hwp\n\npending_whale\nWhale 변환 대기\n"
+        "\n## 첨부: slow.hwp\n\npending_extract\n추출 대기\n"
     )
     folder = _archive_item(
         tmp_path,
@@ -1220,7 +1221,7 @@ def test_extract_local_timeout_and_failure_keep_parsed_sibling(tmp_path):
         title="일부만 실패",
         attachments=[
             {"name": "done.hwp", "atch_file_id": "A", "file_sn": "1", "extract_status": "hwp_parsed"},
-            {"name": "slow.hwp", "atch_file_id": "B", "file_sn": "2", "extract_status": "pending_whale"},
+            {"name": "slow.hwp", "atch_file_id": "B", "file_sn": "2", "extract_status": "pending_extract"},
         ],
         sections=sections,
     )
@@ -1235,13 +1236,13 @@ def test_extract_local_timeout_and_failure_keep_parsed_sibling(tmp_path):
     assert result["parsed"] == 0
     text = (folder / "item.md").read_text(encoding="utf-8")
     meta = _meta(text)
-    assert meta["extract_status"] == "pending_whale"
+    assert meta["extract_status"] == "pending_extract"
     by_name = {item["name"]: item["extract_status"] for item in meta["attachments"]}
-    assert by_name == {"done.hwp": "hwp_parsed", "slow.hwp": "pending_whale"}
+    assert by_name == {"done.hwp": "hwp_parsed", "slow.hwp": "pending_extract"}
     assert "이미 있는 본문" in text
     slow = text.split("## 첨부: slow.hwp", 1)[1]
     assert "오류:" in slow
-    assert "pending_whale" in slow
+    assert "pending_extract" in slow
     assert (folder / "done.hwp").read_bytes() == b"DONE"
     assert (folder / "slow.hwp").read_bytes() == b"SLOW"
 
@@ -1261,7 +1262,7 @@ def test_extract_local_timeout_and_failure_keep_parsed_sibling(tmp_path):
     failed = fss_replies.extract_local(tmp_path, hwp_to_html=fail)
     assert failed["failed"] >= 1
     bad_text = (broken / "item.md").read_text(encoding="utf-8")
-    assert _meta(bad_text)["extract_status"] == "pending_whale"
+    assert _meta(bad_text)["extract_status"] == "pending_extract"
     assert "오류:" in bad_text.split("## 첨부: bad.hwp", 1)[1]
     assert "이미 있는 본문" in (folder / "item.md").read_text(encoding="utf-8")
 
@@ -1291,7 +1292,7 @@ def test_extract_local_is_idempotent(tmp_path):
     assert calls["n"] == 1
     assert (folder / "item.md").read_text(encoding="utf-8") == once
     assert "유지되는 본문" in once
-    assert "pending_whale" not in once.split("---", 2)[2]
+    assert "pending_extract" not in once.split("---", 2)[2]
 
 
 def test_extract_local_hwpx_sets_hwpx_parsed(tmp_path):
@@ -1332,8 +1333,8 @@ def test_extract_local_empty_html_stays_pending(tmp_path):
     assert result["parsed"] == 0
     assert result["failed"] == 1
     text = (folder / "item.md").read_text(encoding="utf-8")
-    assert _meta(text)["extract_status"] == "pending_whale"
-    assert _meta(text)["attachments"][0]["extract_status"] == "pending_whale"
+    assert _meta(text)["extract_status"] == "pending_extract"
+    assert _meta(text)["attachments"][0]["extract_status"] == "pending_extract"
     assert "오류:" in text
 
 
@@ -1426,9 +1427,9 @@ def test_compose_item_writes_parsed_hangul_body():
     body = text.split("---", 2)[2]
     assert "표가 있는 본문" in body
     assert "둘째" in body
-    assert "pending_whale" not in body
+    assert "pending_extract" not in body
     assert fss_replies.aggregate_status(["hwp_parsed", "hwpx_parsed"]) == "ok"
-    assert fss_replies.aggregate_status(["hwp_parsed", "pending_whale"]) == "pending_whale"
+    assert fss_replies.aggregate_status(["hwp_parsed", "pending_extract"]) == "pending_extract"
     assert fss_replies.aggregate_status(["failed", "hwp_parsed"]) == "failed"
 
 
@@ -1479,19 +1480,19 @@ def test_update_pending_overwrites_only_when_target_is_pending(tmp_path):
     assert "새 원문" in target.read_text(encoding="utf-8")
     assert not (dest / "B0000133" / "a.hwp").exists()
 
-    put("11", "pending_whale", "아직 대기")
+    put("11", "pending_extract", "아직 대기")
     (dest / "B0000133").mkdir(parents=True, exist_ok=True)
-    (dest / "B0000133" / "11.md").write_text(_front_item("pending_whale").replace("본문", "대상 대기"), encoding="utf-8")
+    (dest / "B0000133" / "11.md").write_text(_front_item("pending_extract").replace("본문", "대상 대기"), encoding="utf-8")
     put("12", "ok", "소스 완료")
-    (dest / "B0000133" / "12.md").write_text(_front_item("pending_whale").replace("본문", "대상 대기"), encoding="utf-8")
+    (dest / "B0000133" / "12.md").write_text(_front_item("pending_extract").replace("본문", "대상 대기"), encoding="utf-8")
     put("13", "ok", "다시 씀")
     (dest / "B0000133" / "13.md").write_text(_front_item("ok").replace("본문", "이미 ok"), encoding="utf-8")
     (dest / "B0000133" / "14.md").write_text("프론트매터 없음\n", encoding="utf-8")
     put("14", "ok", "소스만 있음")
-    (dest / "B0000133" / "15.md").write_text(_front_item("pending_whale"), encoding="utf-8")
+    (dest / "B0000133" / "15.md").write_text(_front_item("pending_extract"), encoding="utf-8")
     orphan = dest / "B0000132" / "999.md"
     orphan.parent.mkdir(parents=True)
-    orphan.write_text(_front_item("pending_whale"), encoding="utf-8")
+    orphan.write_text(_front_item("pending_extract"), encoding="utf-8")
 
     copied, updated, skipped = fss_replies.copy_archive_markdown(archive, dest, update_pending=True)
     assert copied == 0
@@ -1500,7 +1501,7 @@ def test_update_pending_overwrites_only_when_target_is_pending(tmp_path):
     assert "소스 완료" in (dest / "B0000133" / "12.md").read_text(encoding="utf-8")
     assert "이미 ok" in (dest / "B0000133" / "13.md").read_text(encoding="utf-8")
     assert (dest / "B0000133" / "14.md").read_text(encoding="utf-8") == "프론트매터 없음\n"
-    assert orphan.read_text(encoding="utf-8") == _front_item("pending_whale")
+    assert orphan.read_text(encoding="utf-8") == _front_item("pending_extract")
 
     code = export_fss_replies_raw.main(
         ["--archive", str(archive), "--dest", str(dest), "--update-pending"]
@@ -1572,7 +1573,7 @@ def test_refresh_standards_normalizes_sme_labels_without_body(tmp_path):
         text = (tmp_path / "B0000133" / ntt_id / "item.md").read_text(encoding="utf-8")
         meta = _meta(text)
         assert meta["standards"] == ["중소기업회계처리 특례"]
-        assert meta["extract_status"] == "pending_whale"
+        assert meta["extract_status"] == "pending_extract"
         assert meta["fetched_at"] == "2026-11-12T09:00:00+09:00"
         assert text.split("---", 2)[2] == originals[ntt_id].split("---", 2)[2]
     assert (listed / "item.md").read_text(encoding="utf-8") == listed_text
@@ -1631,7 +1632,7 @@ def test_extract_failure_message_is_stable_and_omits_temp_paths(tmp_path):
     assert "/tmp/tmp" not in text
     assert "Traceback" not in text
     assert "XMLSyntaxError: invalid character in attribute value, line 2, column 233548" in text
-    assert _meta(text)["extract_status"] == "pending_whale"
+    assert _meta(text)["extract_status"] == "pending_extract"
     assert (folder / "bad.hwp").read_bytes() == b"BAD"
 
 

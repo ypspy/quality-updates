@@ -1,10 +1,8 @@
 # -*- coding: utf-8 -*-
 """Discover and download every attachment on a press-release page.
 
-HWP/HWPX/HML is saved only when the same document is not also offered as PDF.
-Matching uses the base filename or the link title (format words such as
-``hwp`` / ``pdf`` / ``한글`` removed). The owner converts leftover HWP files
-to PDF in Naver Whale; this module does not convert them.
+Every discovered attachment is saved. Matching helpers remain for tests and
+editors; they do not drop HWP when a PDF of the same stem exists.
 """
 from __future__ import annotations
 
@@ -158,43 +156,12 @@ def attachment_match_key(name: str) -> str:
 def prefer_pdf_over_hwp(
     items: list[DiscoveredAttachment],
 ) -> tuple[list[DiscoveredAttachment], list[DiscoveredAttachment]]:
-    """Drop HWP/HWPX when a PDF of the same document is also offered.
+    """Keep every attachment. Returns ``(items, [])``.
 
-    Filename stems always match. Link titles match only when they are not a
-    generic label such as ``첨부파일`` (those labels are shared by unrelated files).
+    Name retained for call-site compatibility. Callers must download all
+    attachments; nothing is skipped for a matching PDF stem.
     """
-    pdf_file_keys: set[str] = set()
-    pdf_title_keys: set[str] = set()
-    for item in items:
-        if not item.is_pdf():
-            continue
-        if item.filename_hint:
-            key = attachment_match_key(item.filename_hint)
-            if key:
-                pdf_file_keys.add(key)
-        if item.title:
-            key = attachment_match_key(item.title)
-            if key and len(key) >= 2 and key not in _GENERIC_TITLE_KEYS:
-                pdf_title_keys.add(key)
-
-    kept: list[DiscoveredAttachment] = []
-    skipped: list[DiscoveredAttachment] = []
-    for item in items:
-        if item.is_hwp_family():
-            file_key = attachment_match_key(item.filename_hint) if item.filename_hint else ""
-            title_key = attachment_match_key(item.title) if item.title else ""
-            file_hit = bool(file_key) and file_key in pdf_file_keys
-            title_hit = (
-                bool(title_key)
-                and len(title_key) >= 2
-                and title_key not in _GENERIC_TITLE_KEYS
-                and title_key in pdf_title_keys
-            )
-            if file_hit or title_hit:
-                skipped.append(item)
-                continue
-        kept.append(item)
-    return kept, skipped
+    return list(items), []
 
 
 def discover_attachments(html: str, page_url: str) -> list[DiscoveredAttachment]:
@@ -266,7 +233,7 @@ def fetch_page_attachments(page_url: str, *, root: Path, folder: Path) -> PageFe
 
     html = _decode_html(body, content_type)
     discovered = discover_attachments(html, final_url)
-    kept, skipped = prefer_pdf_over_hwp(discovered)
+    kept, _skipped = prefer_pdf_over_hwp(discovered)
     attached: list[SavedAttachment] = []
     failed: list[dict] = []
     for item in kept:
@@ -275,12 +242,9 @@ def fetch_page_attachments(page_url: str, *, root: Path, folder: Path) -> PageFe
         except (AttachmentFetchError, OSError, ValueError, requests.RequestException) as exc:
             failed.append({"name": _display_name(item), "error": str(exc)})
 
-    attached, dropped_names = _drop_saved_hwp_matching_pdf(attached)
-    skipped_names = [_display_name(item) for item in skipped] + dropped_names
-
     if attached:
         message = f"첨부 {len(attached)}건 저장"
-    elif not kept and not skipped:
+    elif not kept:
         message = "첨부 파일을 찾지 못했습니다."
     else:
         message = "저장한 첨부가 없습니다."
@@ -288,7 +252,7 @@ def fetch_page_attachments(page_url: str, *, root: Path, folder: Path) -> PageFe
         ok=True,
         message=message,
         attached=attached,
-        skipped_hwp=skipped_names,
+        skipped_hwp=[],
         failed=failed,
     )
 

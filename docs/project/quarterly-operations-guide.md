@@ -53,13 +53,15 @@
 | 1d | 제재 안건·의사록 (공개분) | D | Agent | 당일까지 공개된 금융위·증선위 안건·의결서·의사록 입수·연결 (`downloads/sanctions`, `attach_sanction_minutes` 등). **미공개 의사록은 당일 강제하지 않음** | 회차 폴더·분기 md 반영 |
 | 1d′ | 직전 분기 D 미공개분 보완 | D | Agent | **이번 루틴에서** 직전 분기 문서의 미공개였던 의사록·안건을 재조회해 보완 | 직전 분기 md/첨부 갱신 |
 | 1e | 회의록 (공개분) | E | Agent | 당일까지 공개된 회계기준위·자문위 등 회의록 입수 (`kasb_meetings` 등). 상세는 [kasb-meetings-collector.md](kasb-meetings-collector.md) | 수집물·draft PR |
-| 2 | 큐레이션 | A | Agent | 스킵·출처. 전문가 필수 아님 | 마커 반영 |
-| 3 | 요약 | A | Agent | `quality-updates-writer` SUMMARIZE (당일 반영된 D·E 공개분 포함) | note 블록 |
+| 2 | 큐레이션·첨부 | A | Agent | 스킵·출처. 요약 대상은 `fetch_attachments.py`(또는 편집기)로 **페이지 첨부 전부** 수신·source 마커 | 마커·downloads |
+| 3 | 요약 | A | Agent | `quality-updates-writer` SUMMARIZE: 첨부 **완독** 후 요약 (당일 반영된 D·E 공개분 포함) | note 블록 |
 | 4 | nav/index | A | Agent | 갱신일 이후 초안, 자동 머지 없음 | draft PR에 포함 |
 | 5 | 배포 전처리 | A | Agent | `prepare_deploy`, `export_corpus --strict`, 게이트 | CI + corpus · **draft PR** |
 | 5b | 머지·배포 | — | 전문가 | **최종 배포 전 PR 머지 결정만** | Render |
 
-루틴 표 밖(한 줄·링크만): Whale, 볼트 raw export, B0000291 **주간**.
+루틴 표 밖(한 줄·링크만): 볼트 raw export, B0000291 **주간**.
+
+**첨부 완성 요건 (레인 A–E):** 모든 첨부 수신 → 끝까지 읽기 → 요약. 일부만 받거나 일부만 읽고 요약하지 않는다.
 
 ### 3.2 D·E 타이밍
 
@@ -77,7 +79,7 @@
 |------|-----------|-----|-----------|
 | B | `data/fss-replies/{board}/{nttId}/` + `manifest.jsonl` | `item.md`·manifest만. 첨부 HWP 등은 ignore | 완료 건 skipped |
 | C | `data/kasb-replies/{seq}/` | item·첨부 커밋 | 있으면 재수집 안 함 |
-| D | `downloads/sanctions/{회차}/` | `downloads/` ignore. 사이트는 `docs/quality-updates/` | 회차 폴더·연결 상태 누적; 미공개→다음 분기 보완 |
+| D | `downloads/sanctions/{회차}/` | `downloads/` ignore. 사이트는 `docs/quality-updates/` | 회차 폴더·연결 상태 누적; 첨부 전부 수신; 미공개→다음 분기 보완 |
 | E | `downloads/kasb-meetings/…` + `_state.json` | `downloads/` ignore | 끝난 seq 재수집 안 함 |
 
 공개 노출은 아카이브 전체가 아니라 분기 md·corpus 쪽이다. 볼트 `export_*_raw`는 복사본이다.
@@ -121,7 +123,8 @@ Python 문서·로컬: 3.11–3.12. CI: 3.11.
 python scripts/crawl.py --year YYYY --quarter N
 python scripts/editor.py
 # 또는 제안만: python scripts/auto_curate.py …
-# 요약: quality-updates-writer 스킬 SUMMARIZE
+python scripts/fetch_attachments.py docs/quality-updates/YYYY/YYYY-MM-DD_to_YYYY-MM-DD.md
+# 요약: quality-updates-writer 스킬 SUMMARIZE (첨부 전부·완독)
 python scripts/prepare_deploy.py
 python scripts/export_corpus.py --strict
 
@@ -200,5 +203,6 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-11-29 | 레인 A–E 첨부: 전부 수신·완독·요약. `fetch_attachments`를 체크리스트·명령에 명시 |
 | 2026-11-27 | Automation UI **등록됨·활성**(파일럿 전 Enable)으로 상태 정정. V-249 전체 해제(X=2M). 입수 아카이브 SSOT 링크 |
 | 2026-11-26 | Cursor 유일 실행안으로 재작성 (스펙 cursor-quarterly-routine). 과거 그록 운영·Phase 장문 삭제. Automation은 적용 방법만 |

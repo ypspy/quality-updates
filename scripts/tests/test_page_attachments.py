@@ -19,50 +19,21 @@ def _item(name: str, title: str | None = None, url: str | None = None) -> Discov
     )
 
 
-def test_skip_hwp_when_pdf_has_the_same_stem():
+def test_prefer_pdf_over_hwp_keeps_every_attachment():
     kept, skipped = prefer_pdf_over_hwp([
         _item("보도자료.pdf"),
         _item("보도자료.hwp"),
         _item("보도자료.hwpx"),
     ])
-    assert [item.filename_hint for item in kept] == ["보도자료.pdf"]
-    assert [item.filename_hint for item in skipped] == ["보도자료.hwp", "보도자료.hwpx"]
-
-
-def test_keep_hwp_when_no_pdf_equivalent():
-    kept, skipped = prefer_pdf_over_hwp([_item("별첨.hwp"), _item("별첨.hwpx")])
-    assert [item.filename_hint for item in kept] == ["별첨.hwp", "별첨.hwpx"]
+    assert [item.filename_hint for item in kept] == [
+        "보도자료.pdf",
+        "보도자료.hwp",
+        "보도자료.hwpx",
+    ]
     assert skipped == []
 
 
-def test_match_hwp_to_pdf_by_title_when_filenames_differ():
-    kept, skipped = prefer_pdf_over_hwp([
-        _item("uuid-1.pdf", title="붙임_개정안.pdf"),
-        _item("uuid-2.hwp", title="붙임_개정안.hwp"),
-    ])
-    assert [item.filename_hint for item in kept] == ["uuid-1.pdf"]
-    assert [item.filename_hint for item in skipped] == ["uuid-2.hwp"]
-
-
-def test_generic_title_does_not_collapse_different_files():
-    kept, skipped = prefer_pdf_over_hwp([
-        _item("공고.pdf", title="첨부파일"),
-        _item("별첨.hwp", title="첨부파일"),
-    ])
-    assert len(kept) == 2
-    assert skipped == []
-
-
-def test_format_word_in_parentheses_still_matches():
-    kept, skipped = prefer_pdf_over_hwp([
-        _item("보도자료.pdf", title="보도자료.pdf"),
-        _item("보도자료(한글).hwp", title="보도자료(한글).hwp"),
-    ])
-    assert [item.filename_hint for item in kept] == ["보도자료.pdf"]
-    assert len(skipped) == 1
-
-
-def test_fetch_does_not_download_hwp_when_pdf_equivalent_exists(monkeypatch, tmp_path):
+def test_fetch_downloads_matching_hwp_and_pdf(monkeypatch, tmp_path):
     html = """\
 <div class="content">
   <a href="https://www.fsc.go.kr/files/notice.pdf">notice.pdf</a>
@@ -79,7 +50,7 @@ def test_fetch_does_not_download_hwp_when_pdf_equivalent_exists(monkeypatch, tmp
         if url.endswith(".hwpx"):
             return url, b"HWPX-BYTES", "application/octet-stream", 'attachment; filename="extra.hwpx"'
         if url.endswith(".hwp"):
-            raise AssertionError("duplicate hwp should not be downloaded: " + url)
+            return url, b"HWP-BYTES", "application/octet-stream", 'attachment; filename="notice.hwp"'
         return url, html.encode("utf-8"), "text/html; charset=utf-8", None
 
     monkeypatch.setattr(source_fetch, "fetch_url", fake_fetch)
@@ -92,17 +63,15 @@ def test_fetch_does_not_download_hwp_when_pdf_equivalent_exists(monkeypatch, tmp
     )
     assert result.ok is True
     names = [item.name for item in result.attached]
-    assert names == ["notice.pdf", "extra.hwpx"]
-    assert result.attached[0].source_type == "pdf"
-    assert result.attached[1].source_type == "hwp"
-    assert any("notice.hwp" in name for name in result.skipped_hwp)
-    assert not any(call.endswith(".hwp") for call in calls)
+    assert names == ["notice.pdf", "notice.hwp", "extra.hwpx"]
+    assert result.skipped_hwp == []
+    assert any(call.endswith(".hwp") for call in calls)
     assert (folder / "notice.pdf").is_file()
+    assert (folder / "notice.hwp").is_file()
     assert (folder / "extra.hwpx").is_file()
-    assert not (folder / "notice.hwp").exists()
 
 
-def test_content_disposition_names_drop_hwp_after_download(monkeypatch, tmp_path):
+def test_content_disposition_keeps_hwp_with_matching_pdf(monkeypatch, tmp_path):
     html = """\
 <div class="bd-view">
   <a href="https://www.fss.or.kr/fss/bbs/download.do?fileSn=1">첨부</a>
@@ -125,10 +94,10 @@ def test_content_disposition_names_drop_hwp_after_download(monkeypatch, tmp_path
         root=root,
         folder=folder,
     )
-    assert [item.name for item in result.attached] == ["같은문서.pdf"]
-    assert "같은문서.hwp" in result.skipped_hwp
+    assert [item.name for item in result.attached] == ["같은문서.pdf", "같은문서.hwp"]
+    assert result.skipped_hwp == []
     assert (folder / "같은문서.pdf").is_file()
-    assert not (folder / "같은문서.hwp").exists()
+    assert (folder / "같은문서.hwp").is_file()
 
 
 def test_download_page_attachments_route(monkeypatch, tmp_path):
@@ -138,7 +107,7 @@ def test_download_page_attachments_route(monkeypatch, tmp_path):
 
     def fake_fetch(url, **kwargs):
         if url.endswith(".hwp"):
-            raise AssertionError(url)
+            return url, b"HWP-BYTES", "application/octet-stream", 'attachment; filename="a.hwp"'
         if url.endswith(".pdf"):
             return url, b"%PDF-1.4\n", "application/pdf", 'attachment; filename="a.pdf"'
         return url, html.encode("utf-8"), "text/html", None
@@ -151,7 +120,10 @@ def test_download_page_attachments_route(monkeypatch, tmp_path):
     assert resp.status_code == 200
     data = resp.get_json()
     assert data["ok"] is True
-    assert data["attached"] == [{"type": "pdf", "ref": "downloads/a.pdf", "name": "a.pdf"}]
-    assert data["skipped_hwp"]
+    assert data["attached"] == [
+        {"type": "pdf", "ref": "downloads/a.pdf", "name": "a.pdf"},
+        {"type": "hwp", "ref": "downloads/a.hwp", "name": "a.hwp"},
+    ]
+    assert data["skipped_hwp"] == []
     assert (tmp_path / "downloads" / "a.pdf").is_file()
-    assert not (tmp_path / "downloads" / "a.hwp").exists()
+    assert (tmp_path / "downloads" / "a.hwp").is_file()

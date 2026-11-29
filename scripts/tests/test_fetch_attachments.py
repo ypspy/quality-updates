@@ -39,12 +39,12 @@ QUARTER = """\
 def _fake_fetch(calls):
     def fake_fetch(url, **kwargs):
         calls.append(url)
-        if url.endswith(".hwp"):
-            raise AssertionError("duplicate hwp should not be downloaded: " + url)
         if url.endswith(".pdf"):
             return url, b"%PDF-1.4\n", "application/pdf", 'attachment; filename="notice.pdf"'
         if url.endswith(".hwpx"):
             return url, b"HWPX-BYTES", "application/octet-stream", 'attachment; filename="extra.hwpx"'
+        if url.endswith(".hwp"):
+            return url, b"HWP-BYTES", "application/octet-stream", 'attachment; filename="notice.hwp"'
         return url, HTML.encode("utf-8"), "text/html; charset=utf-8", None
 
     return fake_fetch
@@ -67,7 +67,7 @@ def test_needs_attachment_fetch_respects_skip_and_link_only():
     assert needs_attachment_fetch({"state": "undecided"}, None) is False
 
 
-def test_run_writes_markers_report_and_skips_duplicate_hwp(monkeypatch, tmp_path):
+def test_run_writes_markers_for_every_attachment(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(source_fetch, "fetch_url", _fake_fetch(calls))
     md_path = tmp_path / "quarter.md"
@@ -81,27 +81,27 @@ def test_run_writes_markers_report_and_skips_duplicate_hwp(monkeypatch, tmp_path
     assert "<!-- source: pdf|pending -->" not in body
     assert "<!-- source: pdf|downloads/notice.pdf -->" in body
     assert "<!-- source: hwp|downloads/extra.hwpx -->" in body
-    assert "<!-- source: hwp|downloads/notice.hwp -->" not in body
+    assert "<!-- source: hwp|downloads/notice.hwp -->" in body
     assert "<!-- skip -->" in body
     assert "<!-- no_summary -->" in body
     assert "https://www.fsc.go.kr/no010101/2" not in "\n".join(calls)
     assert "https://www.fsc.go.kr/no010101/3" not in "\n".join(calls)
-    assert not any(url.endswith(".hwp") for url in calls)
+    assert any(url.endswith(".hwp") for url in calls)
 
     report = report_path.read_text(encoding="utf-8")
     assert "downloads/notice.pdf" in report
     assert "downloads/extra.hwpx" in report
-    assert "notice.hwp" in report.split("## PDF와 같아 건너뛴 HWP")[1].split("## 다운로드 실패")[0]
-    whale = report.split("## 수동 변환 필요 (네이버 웨일)")[1].split("## PDF와 같아 건너뛴 HWP")[0]
-    assert "extra.hwpx" in whale
-    assert "notice.hwp" not in whale
+    assert "downloads/notice.hwp" in report
+    assert "수동 변환 필요" not in report
+    assert "건너뛴 HWP" not in report
+    assert "PDF와 같아" not in report
     assert summary.updated == 2
 
     calls.clear()
     again = fetch_attachments.run(md_path, report_path=report_path, root=root, folder=folder)
     assert again.updated == 0
     assert list(folder.glob("notice*.pdf")) == [folder / "notice.pdf"]
-    assert not any(url.endswith(".hwp") for url in calls)
+    assert (folder / "notice.hwp").is_file()
 
 
 def test_page_failure_is_reported_and_does_not_invent_markers(monkeypatch, tmp_path):
@@ -121,6 +121,4 @@ def test_page_failure_is_reported_and_does_not_invent_markers(monkeypatch, tmp_p
     )
     assert md_path.read_text(encoding="utf-8") == original
     assert summary.updated == 0
-    text = report_path.read_text(encoding="utf-8")
-    assert "remote HTTP 500" in text
-    assert "## 다운로드 실패" in text
+    assert "remote HTTP 500" in report_path.read_text(encoding="utf-8")
