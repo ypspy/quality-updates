@@ -17,7 +17,8 @@ SKIP_RE = re.compile(r"<!--\s*(?:skip|no_summary)\s*-->")
 NOTE_RE = re.compile(r"!!!\s*note")
 HEADING_RE = re.compile(r"^#{3,4}(?:\s|$)")
 INVALID_FILENAME = re.compile(r'[\\/:*?"<>|]')
-HWP_TYPES = {"hwp", "hwpx", "hml"}
+# Source marker kinds that resolve to files under downloads/ (or shot images there).
+DOWNLOAD_KINDS = frozenset({"pdf", "shot", "hwp", "hwpx", "hml", "file"})
 
 
 @dataclass
@@ -165,17 +166,14 @@ def _copy_item_files(
     waiting: list[str],
     conflicts: list[str],
 ) -> bool:
+    """Copy every source marker file for one item. Missing files go to ``waiting``."""
     markers = _source_markers(body)
-    has_pdf = any(kind == "pdf" for kind, _ref in markers)
     missing = False
     for kind, ref in markers:
-        if kind in HWP_TYPES:
-            if not has_pdf:
-                waiting.append(Path(ref).name)
-            continue
-        if kind in {"pdf", "shot"}:
+        if kind in DOWNLOAD_KINDS:
             source = _download_file(downloads, ref)
             if not source.is_file():
+                waiting.append(Path(ref).name)
                 missing = True
                 continue
             _copy_bytes(
@@ -185,6 +183,7 @@ def _copy_item_files(
         if kind == "clip":
             dest_name, data = _clip_bytes(clips, ref)
             if data is None:
+                waiting.append(dest_name)
                 missing = True
                 continue
             _copy_bytes(data, sources_dir / dest_name, today, copied, skipped, conflicts)
@@ -251,7 +250,7 @@ def export_quarter(
         _copy_bytes(data, records_dir / filename, today, copied, skipped, conflicts)
 
     return ExportResult(
-        exit_code=1 if missing or conflicts else 0,
+        exit_code=1 if missing or conflicts or waiting else 0,
         copied=copied,
         skipped=skipped,
         waiting=waiting,

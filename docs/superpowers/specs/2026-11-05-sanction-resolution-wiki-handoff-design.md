@@ -167,7 +167,9 @@ data/quarterly-processed/{분기 파일 stem}/{YY-MM-DD}-{항목 슬러그}.md
 
 ## 3. 볼트 raw 복사
 
-`scripts/export_quarterly_raw.py <분기.md>`의 기본 목적지는 `C:\dev\obsidian-valut\raw`다. `--dest`로 바꿀 수 있다. `quality-updates` 저장소의 파일은 수정하지 않는다.
+> **후속 우선:** 분기 본문 source 마커 복사·HWP·dest 철자·루틴 게이트는 [2026-11-30-quarterly-raw-handoff-design.md](2026-11-30-quarterly-raw-handoff-design.md)가 살아 있는 계약이다. 아래 PDF-only / 봇·변환 대기 문장은 역사 기록이다.
+
+`scripts/export_quarterly_raw.py <분기.md>`의 기본 목적지는 `C:\dev\obsidian-vault\raw`다. `--dest`로 바꿀 수 있다. `quality-updates` 저장소의 파일은 수정하지 않는다.
 
 복사 대상은 분기 본문의 항목이다. Appendix, `skip`, `no_summary`는 제외한다.
 
@@ -184,7 +186,7 @@ data/quarterly-processed/{분기 파일 stem}/{YY-MM-DD}-{항목 슬러그}.md
 
 `scripts/export_quarterly_raw.py`는 `raw/sanctions/`를 복사하지 않는다. 볼트 `raw/sanctions/`로 복사하는 실행은 그 배치가 스크립트에 들어간 뒤로 미룬다. 이 스펙은 배치만 정한다. 이번 작업은 볼트에 쓰지 않고 export도 실행하지 않는다.
 
-같은 항목에 PDF 마커가 있으면 HWP/HWPX는 복사하지 않고 그 PDF만 읽는다. PDF 마커가 없는 HWP/HWPX는 복사하지 않고, 보고에 그록 봇 변환 대기로 적는다. 봇이 저장한 PDF에 `pdf` 마커가 붙으면 다음 내보내기에서 그 PDF를 복사한다.
+~~같은 항목에 PDF 마커가 있으면 HWP/HWPX는 복사하지 않고… 그록 봇 변환 대기…~~ → 폐기. 마커 세트 전부 복사한다 ([2026-11-30 handoff](2026-11-30-quarterly-raw-handoff-design.md) D2·D5).
 
 `raw/`에 같은 상대 경로의 파일이 있으면 덮어쓰지 않는다. 바이트가 같으면 건너뛴다. 바이트가 다르면 새 이름으로 둔다. 분기 마크다운과 처리 기록은 파일명 끝에 `--YYYY-MM-DD`를 붙인다. PDF·PNG·클립은 파일명과 확장자 사이에 같은 접미를 넣는다. 표준 출력에 복사한 경로, 건너뛴 경로, 새로 만든 경로를 적는다.
 

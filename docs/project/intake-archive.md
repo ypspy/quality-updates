@@ -25,7 +25,7 @@
 
 1. **SSOT는 레인별 누적 경로**다. 분기 md는 공개 선택·요약본이다.
 2. **git 경계는 레인마다 다르다** (C 첨부 커밋 vs B/D/E 바이너리 ignore). 이번 문서는 As-Is만 적는다. 통일은 후속(옵션 2).
-3. **볼트는 복사본**이다. B/C는 `export_*_raw`; D/E 바이너리 볼트 이관 규칙은 후속(옵션 3).
+3. **볼트는 복사본**이다. 분기 공개는 `export_quarterly_raw` (§4.1). B/C는 `export_*_raw`(md). D/E 바이너리 전용 export는 후속.
 4. **D 박스 정본**이 따로 있을 수 있다 (예: 저장소 밖 `qu-collect/downloads/sanctions/`). 저장소 `downloads/sanctions/`는 작업 사본·gitignore.
 5. 상세 형식·폴더 명명·CLI는 아래 문서로 보낸다. 여기 장문 재서술 금지.
 
@@ -43,12 +43,22 @@
 
 ---
 
-## 4. 후속 (이 문서 Non-Goal)
+## 4. 후속 / dest
 
-| 옵션 | 내용 |
-|------|------|
-| **2** | gitignore/README 정합 (E README carve-out, FSS 스펙·nested ignore 문구 일치 등) |
-| **3** | 볼트·박스/`downloads` 이관 계약 (`export_*_raw` 시기·주체, D 정본 경로, 기본 dest 정리) |
+| 옵션 | 내용 | 상태 |
+|------|------|------|
+| **2** | gitignore/README 정합 (E README carve-out, FSS 스펙·nested ignore 문구 일치 등) | 후속 |
+| **3** | D/E 바이너리·박스 정본 이관 (`raw/sanctions/` 등) | 후속 (안 3) |
+
+### 4.1 분기 raw dest 계약 (옵션 3 중 분기 핸드오프 — [스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md))
+
+| 환경 | dest 예 | 누가 |
+|------|---------|------|
+| 랩탑 | `C:\dev\obsidian-vault\raw` | 사람 / 로컬 Agent (`export_quarterly_raw` 기본값) |
+| 봇 박스 | `/workspace/vault/raw` | 공유 clone |
+| Cloud Agent | vault clone 없으면 복사 안 함 + 비0; `--dest`로 검증 경로 | QU 검증 / vault 쓰기는 별도 |
+
+`--dest`로 덮을 수 있다. 분기 본문 source 마커 첨부 **전부**를 `quality-updates-sources/{stem}/`에 복사한다.
 
 ---
 
@@ -56,4 +66,5 @@
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-11-30 | §4.1 분기 raw dest 계약 (안 1 DoD / handoff 스펙) |
 | 2026-11-27 | 초판. 가이드 §3.3 As-Is를 교차 레인 SSOT로 승격 (스펙 intake-archive-ssot, 범위 1) |

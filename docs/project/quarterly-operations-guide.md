@@ -57,9 +57,10 @@
 | 3 | 요약 | A | Agent | `quality-updates-writer` SUMMARIZE: 첨부 **완독** 후 요약 (당일 반영된 D·E 공개분 포함) | note 블록 |
 | 4 | nav/index | A | Agent | 갱신일 이후 초안, 자동 머지 없음 | draft PR에 포함 |
 | 5 | 배포 전처리 | A | Agent | `prepare_deploy`, `export_corpus --strict`, 게이트 | CI + corpus · **draft PR** |
+| 5a | 볼트 raw 핸드오프 | A | Agent | `export_quarterly_raw.py <분기.md>` (dest 계약: [intake-archive §4.1](intake-archive.md)). source 마커 첨부 **전부** 복사. `waiting`/`conflict`면 exit ≠ 0 → 루틴 중단 | stdout `copied`/`skipped`/`waiting`/`conflict` |
 | 5b | 머지·배포 | — | 전문가 | **최종 배포 전 PR 머지 결정만** | Render |
 
-루틴 표 밖(한 줄·링크만): 볼트 raw export, B0000291 **주간**.
+루틴 표 밖(한 줄·링크만): B0000291 **주간**.
 
 **첨부 완성 요건 (레인 A–E):** 모든 첨부 수신 → 끝까지 읽기 → 요약. 일부만 받거나 일부만 읽고 요약하지 않는다.
 
@@ -110,7 +111,8 @@
 | G5 | `mkdocs build --strict` | |
 | G6 | `npm run lint:md` | `docs/` 변경 시 |
 | G7 | `python scripts/export_corpus.py --strict` | corpus diff를 PR에 포함 |
-| G8 | 전문가 머지 승인 → Render | 필수 칸 = 머지 결정만 |
+| G8 | `python scripts/export_quarterly_raw.py <분기.md>` | dest 있으면 실복사; 없으면 `--dest`로 검증 경로. exit ≠ 0이면 중단 ([2026-11-30 handoff](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md)) |
+| G9 | 전문가 머지 승인 → Render | 필수 칸 = 머지 결정만 |
 
 Python 문서·로컬: 3.11–3.12. CI: 3.11.
 
@@ -127,6 +129,8 @@ python scripts/fetch_attachments.py docs/quality-updates/YYYY/YYYY-MM-DD_to_YYYY
 # 요약: quality-updates-writer 스킬 SUMMARIZE (첨부 전부·완독)
 python scripts/prepare_deploy.py
 python scripts/export_corpus.py --strict
+# 볼트 raw 핸드오프 (dest 계약: intake-archive §4.1). Cloud에 vault 없으면 --dest로 검증 경로
+python scripts/export_quarterly_raw.py docs/quality-updates/YYYY/YYYY-MM-DD_to_YYYY-MM-DD.md
 
 # B — 금감원 질의회신
 python scripts/crawl_fss_replies.py --limit 1
@@ -203,6 +207,7 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-11-30 | 볼트 raw 핸드오프를 루틴 5a·G8로 승격 ([handoff 스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md)) |
 | 2026-11-29 | 레인 A–E 첨부: 전부 수신·완독·요약. `fetch_attachments`를 체크리스트·명령에 명시 |
 | 2026-11-27 | Automation UI **등록됨·활성**(파일럿 전 Enable)으로 상태 정정. V-249 전체 해제(X=2M). 입수 아카이브 SSOT 링크 |
 | 2026-11-26 | Cursor 유일 실행안으로 재작성 (스펙 cursor-quarterly-routine). 과거 그록 운영·Phase 장문 삭제. Automation은 적용 방법만 |
