@@ -29,7 +29,7 @@ def parse_args(argv=None):
     parser.add_argument(
         "--update-pending",
         action="store_true",
-        help="대상이 pending_whale이고 소스가 더 이상 pending_whale이 아닐 때만 덮어쓴다",
+        help="대상이 pending_extract(구 pending_whale)이고 소스가 추출 완료일 때만 덮어쓴다",
     )
     parser.add_argument(
         "--sibling-rev",

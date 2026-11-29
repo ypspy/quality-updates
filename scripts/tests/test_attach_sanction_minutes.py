@@ -611,8 +611,9 @@ def test_zip_listing_keeps_only_audit_agenda_and_decision_pdfs():
     assert not any("정기검사" in name for name in kept_names)
     assert not any("품질관리기준" in name for name in kept_names)
     assert not any("불공정거래" in name for name in kept_names)
-    assert not any(name.endswith(".hwp") for name in kept_names)
-    assert whale == ["(공개용) 의결 190. 위탁감리결과 조치안.hwp"]
+    assert any(name.endswith(".hwp") for name in kept_names)
+    assert "(공개용) 의결 190. 위탁감리결과 조치안.hwp" in kept_names
+    assert whale == []
 
 
 def test_unfair_trading_and_rule_amendments_are_not_audit_files():

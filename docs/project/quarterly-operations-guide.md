@@ -61,7 +61,7 @@
 
 루틴 표 밖(한 줄·링크만): 볼트 raw export, B0000291 **주간**.
 
-**첨부 완성 요건 (레인 A):** 모든 첨부 수신 → 끝까지 읽기 → 요약. 일부만 받거나 일부만 읽고 요약하지 않는다.
+**첨부 완성 요건 (레인 A–E):** 모든 첨부 수신 → 끝까지 읽기 → 요약. 일부만 받거나 일부만 읽고 요약하지 않는다.
 
 ### 3.2 D·E 타이밍
 
@@ -79,7 +79,7 @@
 |------|-----------|-----|-----------|
 | B | `data/fss-replies/{board}/{nttId}/` + `manifest.jsonl` | `item.md`·manifest만. 첨부 HWP 등은 ignore | 완료 건 skipped |
 | C | `data/kasb-replies/{seq}/` | item·첨부 커밋 | 있으면 재수집 안 함 |
-| D | `downloads/sanctions/{회차}/` | `downloads/` ignore. 사이트는 `docs/quality-updates/` | 회차 폴더·연결 상태 누적; 미공개→다음 분기 보완 |
+| D | `downloads/sanctions/{회차}/` | `downloads/` ignore. 사이트는 `docs/quality-updates/` | 회차 폴더·연결 상태 누적; 첨부 전부 수신; 미공개→다음 분기 보완 |
 | E | `downloads/kasb-meetings/…` + `_state.json` | `downloads/` ignore | 끝난 seq 재수집 안 함 |
 
 공개 노출은 아카이브 전체가 아니라 분기 md·corpus 쪽이다. 볼트 `export_*_raw`는 복사본이다.
@@ -203,6 +203,6 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 
 | 날짜 | 변경 |
 |------|------|
-| 2026-11-29 | 레인 A 첨부: 전부 수신·완독·요약. `fetch_attachments`를 체크리스트·명령에 명시 |
+| 2026-11-29 | 레인 A–E 첨부: 전부 수신·완독·요약. `fetch_attachments`를 체크리스트·명령에 명시 |
 | 2026-11-27 | Automation UI **등록됨·활성**(파일럿 전 Enable)으로 상태 정정. V-249 전체 해제(X=2M). 입수 아카이브 SSOT 링크 |
 | 2026-11-26 | Cursor 유일 실행안으로 재작성 (스펙 cursor-quarterly-routine). 과거 그록 운영·Phase 장문 삭제. Automation은 적용 방법만 |

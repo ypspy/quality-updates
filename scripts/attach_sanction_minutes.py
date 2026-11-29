@@ -474,9 +474,19 @@ def is_additional_minutes(title: str) -> bool:
     return "의사록(추가" in title or "(추가_" in title or "(추가)" in title
 
 
-def _minutes_filename(pdf_url: str, key: tuple[int, str, str, int], title: str = "") -> str:
-    del pdf_url, key
-    return "minutes-추가.pdf" if is_additional_minutes(title) else "minutes.pdf"
+def _minutes_filename(
+    pdf_url: str,
+    key: tuple[int, str, str, int],
+    title: str = "",
+    name: str = "",
+) -> str:
+    del key
+    stem = "minutes-추가" if is_additional_minutes(title) else "minutes"
+    hint = name or Path(urlparse(pdf_url).path).name
+    suffix = Path(hint).suffix.lower()
+    if suffix not in {".pdf", ".hwp", ".hwpx", ".xls", ".xlsx"}:
+        suffix = ".pdf"
+    return f"{stem}{suffix}"
 
 
 def _minutes_marker(key: tuple[int, str, str, int], filename: str) -> str:
@@ -635,7 +645,8 @@ def minutes_pdf_urls(detail_html: str) -> list[str]:
     return [
         url
         for name, url in detail_attachments(detail_html)
-        if "의사록" in name and name.lower().endswith(".pdf")
+        if "의사록" in name
+        and name.lower().endswith((".pdf", ".hwp", ".hwpx", ".xls", ".xlsx"))
     ]
 
 
@@ -1149,29 +1160,24 @@ def is_masked_label(text: str) -> bool:
 
 def classify_zip_entry(name: str) -> str | None:
     lowered = name.lower()
-    if lowered.endswith((".hwp", ".hwpx")):
-        return "hwp" if is_audit_related(name) else None
-    if not lowered.endswith(".pdf") or not is_audit_related(name):
+    if not lowered.endswith((".pdf", ".hwp", ".hwpx")) or not is_audit_related(name):
         return None
     if "의결서" in name:
         return "decision"
-    if "공개용" in name:
+    if "공개용" in name or lowered.endswith((".hwp", ".hwpx")):
         return "agenda"
     return None
 
 
 def audit_zip_entries(names: list[str]) -> tuple[list[AgendaFile], list[str]]:
     kept: list[AgendaFile] = []
-    whale: list[str] = []
     for name in names:
         kind = classify_zip_entry(name)
-        if kind == "hwp":
-            whale.append(name)
-        elif kind in {"agenda", "decision"}:
+        if kind in {"agenda", "decision"}:
             kept.append(
                 AgendaFile(name, kind, parse_agenda_number(name), is_masked_label(name))
             )
-    return kept, whale
+    return kept, []
 
 
 def _without_discussion(block: str) -> str:
@@ -1300,8 +1306,11 @@ def _safe_filename(name: str) -> str:
 def _bundle_file(folder: Path, kind: str, filename: str) -> Path:
     safe = _safe_filename(filename)
     if kind == "minutes":
-        if safe not in {"minutes.pdf", "minutes-추가.pdf"}:
-            safe = "minutes-추가.pdf" if "추가" in safe else "minutes.pdf"
+        suffix = Path(safe).suffix.lower() or ".pdf"
+        if suffix not in {".pdf", ".hwp", ".hwpx", ".xls", ".xlsx"}:
+            suffix = ".pdf"
+        base = "minutes-추가" if "추가" in safe else "minutes"
+        safe = f"{base}{suffix}"
         return folder / safe
     return folder / kind / safe
 
@@ -1557,8 +1566,6 @@ def _apply_agendas(text, posts, download, downloads: Path, written: list[Path], 
                     AgendaFile(filename, kind, parse_agenda_number(filename), is_masked_label(filename))
                 )
                 payloads.append((kind, filename, payload))
-        for name in whale:
-            report.append(f"Whale 변환 필요: {name}")
         folder = sanction_folder(key)
         minute_urls = minutes_urls_for_key(key, posts)
         minute_note = ""
@@ -1576,7 +1583,7 @@ def _apply_agendas(text, posts, download, downloads: Path, written: list[Path], 
                 download(url, dest)
             minute_paths.append(name)
             minute_files.append(("minutes", name, dest.read_bytes()))
-        if not agendas and not whale and not minute_files and not minute_note:
+        if not agendas and not minute_files and not minute_note:
             continue
         record_rows = _agenda_record_rows(block, agendas)
         by_name = {item.filename: (link, basis) for item, link, basis in record_rows}
@@ -1655,31 +1662,18 @@ def collect_posts(
                 attachments = detail_attachments(detail)
                 pdfs: list[str] = []
                 zips: list[str] = []
-                pending_names: list[tuple[str, str]] = []
                 for name, link in attachments:
                     if filename_year_conflict(name, key[0]):
                         if notes is not None:
                             notes.append(f"year-mismatch {name}")
                         continue
-                    if "의사록" in name and name.lower().endswith(".pdf"):
+                    lowered = name.lower()
+                    if "의사록" in name and lowered.endswith(
+                        (".pdf", ".hwp", ".hwpx", ".xls", ".xlsx")
+                    ):
                         pdfs.append(link)
-                    elif is_pending_minutes(name):
-                        pending_names.append((name, link))
                     elif name.lower().endswith(".zip"):
                         zips.append(link)
-                if pending is not None and not pdfs:
-                    for name, link in pending_names:
-                        pending.append(
-                            {
-                                "board": board_label(board),
-                                "filename": name,
-                                "page_url": url,
-                                "post_id": post_id_from_url(url),
-                                "reason": "not-pdf",
-                                "ts": _now_iso(),
-                                "url": link,
-                            }
-                        )
                 if not pdfs:
                     posts.append(DecisionPost(*key, "", zips, title, url))
                 else:
@@ -2165,27 +2159,20 @@ def run_backfill(
                 bundle = is_multi_year_bundle(key, [name for name, _ in attachments])
                 minutes: list[tuple[str, str]] = []
                 zips: list[tuple[str, str]] = []
-                pendings: list[tuple[str, str]] = []
                 for name, url in attachments:
                     lowered = name.lower()
-                    is_minutes_pdf = "의사록" in name and lowered.endswith(".pdf")
-                    pending = is_pending_minutes(name)
+                    is_minutes = "의사록" in name and lowered.endswith(
+                        (".pdf", ".hwp", ".hwpx", ".xls", ".xlsx")
+                    )
                     # 의사록은 연도가 달라도 버리지 않는다. 회의일·파일명 연도로 제 폴더를 찾는다.
-                    if not (is_minutes_pdf or pending) and filename_year_conflict(name, key[0]):
+                    if not is_minutes and filename_year_conflict(name, key[0]):
                         report.append(f"year-mismatch {name}")
                         continue
-                    if is_minutes_pdf:
+                    if is_minutes:
                         minutes.append((name, url))
-                    elif pending:
-                        pendings.append((name, url))
                     elif lowered.endswith(".zip"):
                         zips.append((name, url))
-                pdf_stems = _pdf_stems([name for name, _ in minutes])
-                if bundle:
-                    # 묶음 글의 HWP는 같은 이름의 PDF가 없으면 다른 회의일 수 있으니 모두 대기에 적는다.
-                    pending_rows = [(name, url) for name, url in pendings if name.rsplit(".", 1)[0] not in pdf_stems]
-                else:
-                    pending_rows = pendings if not minutes else []
+                pending_rows: list[tuple[str, str]] = []
 
                 def write_pendings() -> None:
                     for name, url in pending_rows:
@@ -2223,7 +2210,7 @@ def run_backfill(
                 sanctions = downloads / "sanctions"
                 placed_keys: list[tuple[int, str, str, int]] = []
                 for name, url in minutes:
-                    filename = _minutes_filename(url, key, title)
+                    filename = _minutes_filename(url, key, title, name=name)
                     name_key = minutes_key_from_filename(name, key)
                     provisional = name_key or (None if bundle else key)
                     if provisional is not None:
@@ -2357,8 +2344,7 @@ def run_backfill(
                         if temporary.is_file():
                             temporary.unlink()
                     report.extend(notes)
-                    for whale_name in zip_whale:
-                        report.append(f"Whale 변환 필요: {whale_name}")
+                    del zip_whale
                     for kind, filename, payload in extracted:
                         dest = _bundle_file(folder, kind, filename)
                         if dest.is_file():

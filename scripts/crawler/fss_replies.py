@@ -5,7 +5,7 @@ KASB 질의회신 아카이브와 같은 저장 방식이다. 그 모듈을 impo
 다운로드 주소와 쿼리 이름은 운영자가 저장한 상세 HTML의 fileDown.do 링크를 따른다.
 목록 관련기준서가 비어 있으면 상세 페이지 값을 쓰고, 둘 다 없으면 제목·첨부명·상세 안내에서 추론한다.
 맨몸 폴백만 있는 항목은 추출된 첨부 본문의 구체 인용으로 바꿀 수 있다.
-수집 직후의 HWP/HWPX는 pending_whale이고, 본문은 extract_local이 오프라인으로 뽑는다.
+HWP/HWPX는 수집 시 로컬로 추출한다. 실패분은 extract_local이 오프라인으로 다시 뽑는다.
 """
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ import io
 import json
 import re
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from datetime import datetime, timezone
@@ -428,12 +429,7 @@ def parse_detail_page(html: str) -> DetailPage:
 
 
 def stored_attachments(refs: tuple[AttachmentRef, ...] | list[AttachmentRef]) -> tuple[AttachmentRef, ...]:
-    pdfs = [ref for ref in refs if Path(ref.name).suffix.lower() == ".pdf"]
-    if pdfs:
-        return tuple(pdfs)
-    hangul = [ref for ref in refs if Path(ref.name).suffix.lower() in {".hwp", ".hwpx"}]
-    if hangul:
-        return tuple(hangul)
+    """Keep every attachment offered on the page."""
     return tuple(refs)
 
 
@@ -457,8 +453,30 @@ def extract_saved(filename: str, data: bytes) -> tuple[str, str]:
             return _extract_pdf(data)
         except Exception as exc:
             return (str(exc), "failed")
-    if suffix in {".hwp", ".hwpx"}:
-        return ("", "pending_whale")
+    if suffix == ".hwpx":
+        try:
+            text = hwpx_to_text(data)
+        except Exception as exc:
+            return (_short_error_message(exc), "pending_extract")
+        cleaned = str(text).strip()
+        return (cleaned, "hwpx_parsed") if cleaned else ("", "pending_extract")
+    if suffix == ".hwp":
+        tmp_path: Path | None = None
+        try:
+            with tempfile.NamedTemporaryFile(prefix="fss-hwp-", suffix=".hwp", delete=False) as handle:
+                handle.write(data)
+                tmp_path = Path(handle.name)
+            text = html_to_markdown(hwp_file_to_html(tmp_path))
+        except Exception as exc:
+            return (_short_error_message(exc), "pending_extract")
+        finally:
+            if tmp_path is not None:
+                try:
+                    tmp_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
+        cleaned = str(text).strip()
+        return (cleaned, "hwp_parsed") if cleaned else ("", "pending_extract")
     return ("unsupported", "failed")
 
 
@@ -470,8 +488,8 @@ def aggregate_status(statuses: list[str]) -> str:
         return "empty"
     if any(status == "failed" for status in statuses):
         return "failed"
-    if any(status == "pending_whale" for status in statuses):
-        return "pending_whale"
+    if any(status in {"pending_extract", "pending_whale"} for status in statuses):
+        return "pending_extract"
     if any(status in _PARSED_ATTACHMENT for status in statuses):
         return "ok"
     return "empty"
@@ -546,8 +564,10 @@ def compose_item(
     lines = ["---", dumped, "---", "", "## 상세 안내", "", detail.notice.strip() or "(없음)", ""]
     for _ref, filename, text, status in sections:
         lines.extend([f"## 첨부: {filename}", ""])
-        if status == "pending_whale":
-            lines.extend(["pending_whale", "Whale 변환 대기", ""])
+        if status in {"pending_extract", "pending_whale"}:
+            lines.extend(["pending_extract", "추출 대기", ""])
+            if text.strip():
+                lines.extend([f"오류: {text.strip()}", ""])
         elif status in _PARSED_ATTACHMENT and text.strip():
             lines.extend([text.rstrip(), ""])
         elif status == "failed":
@@ -721,7 +741,13 @@ def _extracted_attachment_text(body: str) -> str:
         if not stripped.startswith("## 첨부:"):
             continue
         payload = "\n".join(stripped.splitlines()[1:]).strip()
-        if not payload or payload == "empty" or payload.startswith("pending_whale") or payload.startswith("failed:"):
+        if (
+            not payload
+            or payload == "empty"
+            or payload.startswith("pending_extract")
+            or payload.startswith("pending_whale")
+            or payload.startswith("failed:")
+        ):
             continue
         parts.append(payload)
     return "\n\n".join(parts)
@@ -821,7 +847,7 @@ def should_attempt(directory: Path, retry_failed: bool) -> bool:
         return True
     status = meta.get("extract_status")
     files_ok = all((directory / item["name"]).is_file() for item in meta.get("attachments") or [])
-    if status in {"ok", "pending_whale", "hwp_parsed", "hwpx_parsed"} and files_ok:
+    if status in {"ok", "pending_extract", "pending_whale", "hwp_parsed", "hwpx_parsed"} and files_ok:
         return False
     if not files_ok:
         return True
@@ -1063,7 +1089,10 @@ def _short_error_message(exc: BaseException | str) -> str:
 
 
 def _pending_error(exc: BaseException | str) -> str:
-    return f"pending_whale\nWhale 변환 대기\n오류: {_short_error_message(exc)}"
+    return f"pending_extract\n추출 대기\n오류: {_short_error_message(exc)}"
+
+
+_PENDING_EXTRACT = frozenset({"pending_extract", "pending_whale"})
 
 
 def _front_with_statuses(front: str, attachment_statuses: list[str], item_status: str) -> str:
@@ -1139,10 +1168,10 @@ def _sync_manifest_extract_status(archive: Path, statuses: dict[tuple[str, str],
 
 
 def extract_local(archive: Path, *, timeout: float = 90, hwp_to_html=None) -> dict:
-    """pending_whale HWP/HWPX만 로컬 파일에서 추출한다. 네트워크를 쓰지 않는다.
+    """pending_extract(및 구 pending_whale) HWP/HWPX만 로컬 파일에서 추출한다. 네트워크를 쓰지 않는다.
 
     성공한 .hwp 는 hwp_parsed, .hwpx 는 hwpx_parsed 다. 항목은 첨부가 모두
-    파싱되면 ok 다. 실패·시간 초과·파일 없음은 pending_whale 을 유지한다.
+    파싱되면 ok 다. 실패·시간 초과·파일 없음은 pending_extract 를 유지한다.
     원본 첨부는 지우거나 옮기지 않는다. 이미 파싱한 본문은 다시 쓰지 않는다.
     """
     counts = {"parsed": 0, "failed": 0, "missing": 0, "skipped": 0}
@@ -1168,13 +1197,13 @@ def extract_local(archive: Path, *, timeout: float = 90, hwp_to_html=None) -> di
                 counts["skipped"] += 1
                 new_statuses.append(status)
                 continue
-            if status != "pending_whale" or suffix not in _HWP_STATUS:
+            if status not in _PENDING_EXTRACT or suffix not in _HWP_STATUS:
                 new_statuses.append(status or "failed")
                 continue
             file_path = path.parent / name
             if not file_path.is_file():
                 counts["missing"] += 1
-                new_statuses.append("pending_whale")
+                new_statuses.append("pending_extract")
                 continue
             try:
                 if suffix == ".hwpx":
@@ -1184,13 +1213,13 @@ def extract_local(archive: Path, *, timeout: float = 90, hwp_to_html=None) -> di
             except (subprocess.TimeoutExpired, HwpConvertError, OSError) as exc:
                 counts["failed"] += 1
                 body = _replace_attachment_section(body, name, _pending_error(exc))
-                new_statuses.append("pending_whale")
+                new_statuses.append("pending_extract")
                 changed = True
                 continue
             if not str(extracted).strip():
                 counts["failed"] += 1
                 body = _replace_attachment_section(body, name, _pending_error("empty"))
-                new_statuses.append("pending_whale")
+                new_statuses.append("pending_extract")
                 changed = True
                 continue
             body = _replace_attachment_section(body, name, str(extracted).strip())
@@ -1214,9 +1243,9 @@ def _pending_target_needs_source(source: Path, target: Path) -> bool:
     source_meta = read_meta_file(source)
     if not isinstance(target_meta, dict) or not isinstance(source_meta, dict):
         return False
-    if target_meta.get("extract_status") != "pending_whale":
+    if target_meta.get("extract_status") not in _PENDING_EXTRACT:
         return False
-    return source_meta.get("extract_status") != "pending_whale"
+    return source_meta.get("extract_status") not in _PENDING_EXTRACT
 
 
 _REV_RE = re.compile(r"[A-Za-z0-9._-]+")
@@ -1241,7 +1270,7 @@ def copy_archive_markdown(
     """item.md만 dest로 복사한다. 첨부는 복사하지 않는다.
 
     기본은 대상이 있으면 건너뛴다. update_pending 일 때는 대상 extract_status 가
-    pending_whale 이고 소스가 더 이상 pending_whale 이 아닐 때만 덮어쓴다.
+    pending_extract(또는 구 pending_whale)이고 소스가 더 이상 추출 대기가 아닐 때만 덮어쓴다.
     대상만 있는 파일은 지우지 않는다.
 
     sibling_rev 가 있으면 ``{board}/{nttId}.{rev}.md`` 와 ``manifest-{rev}.jsonl`` 만

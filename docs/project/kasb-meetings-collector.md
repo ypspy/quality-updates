@@ -53,5 +53,6 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --committee 회계기준
 
 - 시범 범위. 예: 최근 3회, 또는 seq 목록
 - 기간(`--start`, `--end`)을 둘지
-- 첨부 원문(HWP, HWPX)을 받을지, 메타만 둘지
 - `calView.do`가 비어 `calViewB.do`로 넘어가는 동작이 맞는지
+
+실수집 시 첨부는 **모두** 받는다 (PDF·HWP·HWPX 등). 메타만 두는 선택은 없다.

@@ -416,9 +416,9 @@ def test_backfill_dry_run_does_not_download(tmp_path, monkeypatch, capsys):
     assert code == 0
     assert quarter.read_text(encoding="utf-8") == "unchanged\n"
     assert downloads == []
-    assert "만들 폴더: 1" in output
-    assert "받을 파일: 1" in output
-    assert "건너뛸 글: 4" in output
+    assert "만들 폴더: 2" in output
+    assert "받을 파일: 2" in output
+    assert "건너뛸 글: 3" in output
     assert not (tmp_path / "downloads" / "sanctions").exists()
 
 
@@ -651,7 +651,7 @@ def test_resume_skips_403_and_retries_tls_only_with_retry_failed(tmp_path):
     assert pdf_url in calls
 
 
-def test_backfill_records_403_and_pending_hwp(tmp_path):
+def test_backfill_records_403_for_pdf_and_hwp_minutes(tmp_path):
     import attach_sanction_minutes as asm
 
     downloads = tmp_path / "downloads"
@@ -685,10 +685,13 @@ def test_backfill_records_403_and_pending_hwp(tmp_path):
         resume=False,
         retry_failed=False,
     )
-    assert summary["folders"] == 1
+    assert summary["folders"] == 2
     assert calls
-    failed = (downloads / "sanctions" / "_failed-downloads.jsonl").read_text(encoding="utf-8")
-    row = json.loads(failed.splitlines()[0])
+    failed_lines = (downloads / "sanctions" / "_failed-downloads.jsonl").read_text(
+        encoding="utf-8"
+    ).splitlines()
+    assert len(failed_lines) >= 2
+    row = json.loads(failed_lines[0])
     assert row["http_status"] == 403
     assert row["attempts"] == 2
     assert row["board"] == "증선위"
@@ -696,10 +699,7 @@ def test_backfill_records_403_and_pending_hwp(tmp_path):
     assert parsed_ts.tzinfo is not None and parsed_ts.utcoffset() is not None
     assert "T" in row["ts"]
     pending_path = downloads / "sanctions" / "_pending-conversion.jsonl"
-    pending = [json.loads(line) for line in pending_path.read_text(encoding="utf-8").splitlines()]
-    assert pending[0]["reason"] == "not-pdf"
-    assert pending[0]["filename"].endswith(".hwp")
-    assert not (downloads / "sanctions" / "2008-증선위-14차").exists()
+    assert not pending_path.exists() or pending_path.read_text(encoding="utf-8").strip() == ""
     assert not (downloads / "sanctions" / "2019-증선위-12차").exists()
     assert not list(downloads.rglob("*.hwp"))
     assert not list(downloads.rglob("*.zip"))
@@ -1110,7 +1110,7 @@ def test_title_gates_still_skip_results_and_other_bodies():
     assert decision_key("2025년도 비공개기간 경과 금융위원회 안건") is None
 
 
-def test_collect_posts_keeps_hoeuirok_and_mul_committee_hwp_pending():
+def test_collect_posts_keeps_hoeuirok_and_mul_committee_hwp_minutes():
     from attach_sanction_minutes import DecisionPost, collect_posts
 
     fsc_list = """
@@ -1151,7 +1151,7 @@ def test_collect_posts_keeps_hoeuirok_and_mul_committee_hwp_pending():
             "금융위",
             "정기",
             15,
-            "",
+            "https://fsc.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=27677&fileTy=ATTACH&fileNo=1",
             [],
             "제15차 금융위원회 회의록",
             "https://fsc.go.kr/no020101/27677",
@@ -1161,15 +1161,10 @@ def test_collect_posts_keeps_hoeuirok_and_mul_committee_hwp_pending():
             "증선위",
             "임시",
             2,
-            "",
+            "https://fsc.go.kr/comm/getFile?srvcId=BBSTY1&upperNo=28768&fileTy=ATTACH&fileNo=1",
             [],
             "2012년 제2차 임시 물위원회 의사록",
             "https://fsc.go.kr/no020102/28768",
         ),
     ]
-    assert [row["reason"] for row in pending] == ["not-pdf", "not-pdf"]
-    assert [row["filename"] for row in pending] == [
-        "2009-제15차 금융위 의사록(홈).hwp",
-        "제2차 임시 증선위 의사록(홈).hwp",
-    ]
-    assert [row["post_id"] for row in pending] == ["27677", "28768"]
+    assert pending == []
