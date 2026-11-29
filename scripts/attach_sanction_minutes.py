@@ -2072,9 +2072,8 @@ def run_backfill(
     하나로 정해지지 않은 글의 ZIP은 풀지 않고 _review/로 보낸다. 같은 회의 폴더에 같은 파일이 있으면 받지 않은 것으로,
     다른 파일이 있으면 검토로 보낸다.
 
-    비공개기간 경과 안건은 건너뛴다. PDF가 아닌 의사록은 대기 목록에만 적고
-    회차 폴더에 두지 않는다. 남길 PDF가 없으면 폴더를 만들지 않는다.
-    사이트 목록에 없는 회차는 만들지 않는다.
+    비공개기간 경과 안건은 건너뛴다. 의사록 첨부는 PDF·HWP·HWPX·XLS·XLSX를 모두 받는다.
+    남길 첨부가 없으면 폴더를 만들지 않는다. 사이트 목록에 없는 회차는 만들지 않는다.
     """
     selected = [item for item in BOARD_URLS.items() if board in (None, item[0])]
     state_path = downloads / "sanctions" / "_backfill-state.json"

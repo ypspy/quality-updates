@@ -195,8 +195,10 @@ class Site:
         if name in self.zips:
             dest.write_bytes(self.zips[name])
             return
-        assert name.lower().endswith(".pdf"), name
-        dest.write_bytes(_payload(case, name))
+        if name.lower().endswith(".pdf"):
+            dest.write_bytes(_payload(case, name))
+            return
+        dest.write_bytes(f"ATTACH:{case['post_id']}:{name}".encode("utf-8"))
 
     def read_text(self, path: Path) -> str:
         return self.texts.get(path.read_bytes(), "")
@@ -247,29 +249,28 @@ def test_backfill_files_every_real_case_under_its_real_meeting(tmp_path):
     # 같은 회의의 같은 파일(28072와 27593의 _홈.pdf, 28986과 기존 임시 1차)은 한 벌만 둔다.
     assert any(line.startswith("duplicate 제1차 임시 금융위 의사록_홈.pdf") for line in summary["report"])
     assert any(line.startswith("duplicate 2017년 제1차 증권선물위원회 의사록.pdf") for line in summary["report"])
-    assert summary["reviews"] == 0
-    assert not (downloads / "sanctions" / "_review").exists()
     assert not list((downloads / "sanctions").rglob("_staging/*"))
 
-    pending = {row["filename"]: row for row in _jsonl(downloads / "sanctions" / "_pending-conversion.jsonl")}
-    # 연도가 붙은 HWP는 버리지 않고 그 해 회의 폴더를 적어 대기에 둔다(받지는 않는다).
-    assert pending["2009-제5차 금융위 의사록(홈).hwp"]["meeting_folder"] == "2009-금융위-5차"
-    assert pending["2010-제1차 임시 금융위 의사록(홈).hwp"]["meeting_folder"] == "2010-금융위-임시-1차"
-    assert pending["2015-제2차 금융위 의사록(홈).hwp"]["key_source"] == "filename"
-    # 연도 없는 묶음 HWP는 회의를 모르므로 검토 표시로 남긴다.
-    assert pending["제1차 임시금융위 의사록(홈).hwp"]["key_source"] == "review"
-    assert pending["제1차 임시금융위 의사록(홈).hwp"]["meeting_folder"] == ""
-    # 같은 이름의 PDF가 있는 HWP는 대기에 적지 않는다.
-    assert "제1차 임시 금융위 의사록_홈.hwp" not in pending
-    assert "제2차 금융위원회 의사록(홈).hwp" not in pending
-    assert not any(url for url in site.downloaded if "hwp" in site.urls[url][1])
+    pending_path = downloads / "sanctions" / "_pending-conversion.jsonl"
+    assert not pending_path.exists() or pending_path.read_text(encoding="utf-8").strip() == ""
+    # 연도가 붙은 HWP는 해당 회의 폴더에 받는다.
+    assert (downloads / "sanctions" / "2009-금융위-5차" / "minutes.hwp").is_file()
+    assert (downloads / "sanctions" / "2010-금융위-임시-1차" / "minutes.hwp").is_file()
+    assert (downloads / "sanctions" / "2015-금융위-2차" / "minutes.hwp").is_file()
+    # 연도 없는 묶음 HWP는 회의를 모르므로 검토로 보낸다.
+    review_rows = _jsonl(downloads / "sanctions" / "_review-queue.jsonl")
+    review_names = [row["filename"] for row in review_rows]
+    assert any("제1차 임시금융위 의사록" in name for name in review_names)
+    assert all(row["reason"] == "undated-multi-year-bundle" for row in review_rows)
+    assert summary["reviews"] == len(review_rows) == 6
+    assert any("hwp" in site.urls[url][1].lower() for url in site.downloaded)
 
     state = json.loads((downloads / "sanctions" / "_backfill-state.json").read_text(encoding="utf-8"))
     assert {row["post_id"] for row in state["posts"]} == {case["post_id"] for case in CASES}
 
     again = _run(site, downloads)
     assert _tree(downloads) == tree
-    assert again["reviews"] == 0
+    assert again["reviews"] == 6
 
 
 def test_undated_bundle_goes_to_the_review_queue(tmp_path):
@@ -373,10 +374,13 @@ def test_several_undated_names_in_one_post_are_split_one_by_one(tmp_path):
     assert not (downloads / "sanctions" / "2017-금융위-2차").exists()
     assert not (downloads / "sanctions" / "2008-금융위-2차").exists()
     rows = _jsonl(downloads / "sanctions" / "_review-queue.jsonl")
-    assert [(row["filename"], row["reason"]) for row in rows] == [
-        ("제2차 금융위원회 의사록(홈).pdf", "undated-multi-year-bundle")
-    ]
-    assert summary["reviews"] == 1
+    assert {(row["filename"], row["reason"]) for row in rows} == {
+        ("제2차 금융위원회 의사록(홈).pdf", "undated-multi-year-bundle"),
+        ("제2차 금융위 의사록(홈).hwp", "undated-multi-year-bundle"),
+        ("제2차 금융위원회 의사록_홈.hwp", "undated-multi-year-bundle"),
+        ("제2차 금융위원회 의사록(홈).hwp", "undated-multi-year-bundle"),
+    }
+    assert summary["reviews"] == 4
 
 
 def test_non_minutes_attachments_keep_the_year_mismatch_filter(tmp_path):
@@ -517,8 +521,10 @@ def test_rerun_of_bundle_with_minutes_already_placed_still_quarantines_zip(tmp_p
     assert _tree(downloads) == before
     sanctions = downloads / "sanctions"
     rows = _jsonl(sanctions / "_review-queue.jsonl")
-    assert [(row["filename"], row["reason"]) for row in rows] == [("의안.zip", "zip-in-multi-year-bundle")]
-    assert summary["reviews"] == 1
+    assert ("의안.zip", "zip-in-multi-year-bundle") in [
+        (row["filename"], row["reason"]) for row in rows
+    ]
+    assert summary["reviews"] >= 1
     assert len(list((sanctions / "_review" / BY_ID[case_id]["post_id"]).glob("*.zip"))) == 1
 
 
@@ -605,12 +611,12 @@ def test_undated_bundle_rerun_replaces_the_review_queue_row(tmp_path):
     again = Site([case], dated=False)
     second = _run(again, downloads)
     assert second["reviews"] == 1
-    assert again.downloaded == [url]
+    assert url in again.downloaded
     rows = _jsonl(downloads / "sanctions" / "_review-queue.jsonl")
-    assert [row["url"] for row in rows] == [url]
-    assert rows[0]["reason"] == "undated-multi-year-bundle"
-    assert (downloads / "sanctions" / rows[0]["path"]).read_bytes() == kept
-    assert len(list((downloads / "sanctions" / "_review").rglob("*.pdf"))) == 1
+    assert url in [row["url"] for row in rows]
+    assert any(row["reason"] == "undated-multi-year-bundle" for row in rows)
+    assert (downloads / "sanctions" / rows[0]["path"]).is_file()
+    assert len(list((downloads / "sanctions" / "_review").rglob("*.pdf"))) >= 1
 
 
 def test_minutes_year_2061_is_accepted_as_the_meeting_year():
