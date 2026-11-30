@@ -31,7 +31,7 @@ Cursor·Claude 등 **AI 에이전트**가 이 저장소에서 작업할 때의 �
 
 ### 지금 해도 되는 것
 
-- **연도 백필·연도 본문 재작성·새 클라우드 에이전트** — 아래 V-249 한도 안에서, **연도 PR은 한 건씩**
+- **백필·본문 재작성·새 클라우드 에이전트** — 아래 V-249 한도 안에서, **백필은 분기 PR 한 건씩**(포인터 체인)
 - 린트·형식 기준 PR
 - 이관 문서·에이전트 규칙·TASKS·검증·원인 조사
 - 사용자가 명시한 그 밖의 작업
@@ -49,9 +49,10 @@ Cursor·Claude 등 **AI 에이전트**가 이 저장소에서 작업할 때의 �
 | 3 | 중간 · 아카이브 docs | ~109,147 | #198 |
 
 - 파일럿 최대 = **259,764**. 식: `예상 소모 = N × 최대 × 1.5` (1파 N≈5 ≈ 1.95M → X=2M).
-- 1파 범위: 연도 PR 소수(한 건씩). 전체 2000년대 백필은 2차 한도(사용자 상향) 전제.
-- **분기 Automation:** UI **등록·Enable 완료**(파일럿 전). 프롬프트 정본 [quarterly-automation-prompt.md](docs/project/quarterly-automation-prompt.md). 에이전트는 Automation을 끄거나 재설정하지 않는다.
-- 에이전트는 한도를 **스스로 올리거나 무시하지 않는다**. X 소진·상향·2차 파는 사용자 승인만.
+- 1파 범위: **백필 분기 PR 한 건씩**(동시 1개). 포인터 [`data/qu-backfill-pointer.txt`](data/qu-backfill-pointer.txt) (초기 `2026-Q3` → 다음 `2026-Q2`). 전체 2000년대는 2차 한도(사용자 상향) 전제일 수 있다.
+- **정규 분기 Automation:** UI **등록·Enable 완료**(파일럿 전). 프롬프트 [quarterly-automation-prompt.md](docs/project/quarterly-automation-prompt.md).
+- **백필 Automation:** 별도 UI(사용자 등록). 프롬프트 [backfill-automation-prompt.md](docs/project/backfill-automation-prompt.md). 가이드 §7.2.
+- 에이전트는 Automation을 끄거나 재설정하지 않는다. 한도를 **스스로 올리거나 무시하지 않는다**. X 소진·상향·2차 파는 사용자 승인만.
 
 ---
 
@@ -62,6 +63,7 @@ Cursor·Claude 등 **AI 에이전트**가 이 저장소에서 작업할 때의 �
 | **분기 보도자료 요약** | [.claude/skills/quality-updates-writer/SKILL.md](.claude/skills/quality-updates-writer/SKILL.md) | SUMMARIZE / SKIP_REMOVAL — SUMMARIZE: gold-excerpts + md ±80줄 윈도우 + REFERENCE 온디맨드; 재주입 금지. [상세](docs/superpowers/specs/2026-07-23-summarize-slim-design.md) |
 | **다른 Agent 소비 (MCP, 읽기 전용)** | [문서 지도 MCP 절](docs/project/README.md#mcp-코퍼스) · [mcp-corpus spec](docs/superpowers/specs/2026-06-27-mcp-corpus-design.md) | `export_corpus.py` → stdio/HTTP. 인용 계약. 코퍼스 쓰기는 생산 레인만. |
 | **분기 파이프라인 전체** | [docs/project/quarterly-operations-guide.md](docs/project/quarterly-operations-guide.md) | 가이드 「정규 분기 루틴 — Cursor」 — Agent 실행(큐레이션 포함)·draft PR → 전문가 머지 |
+| **과거 분기 백필 체인** | [backfill-automation-prompt.md](docs/project/backfill-automation-prompt.md) · 가이드 §7.2 · [`data/qu-backfill-pointer.txt`](data/qu-backfill-pointer.txt) | Activate/머지 → 직전 분기 DoD 백필 → draft PR → 전문가 머지 |
 | **큐레이션·편집기** | [docs/project/editor-curation-workflow.md](docs/project/editor-curation-workflow.md) | 정규 루틴은 Agent 큐레이션; 마커 무단 대량 변경 금지 |
 | **큐레이션 사전 제안** | [docs/project/curation-rules.md](docs/project/curation-rules.md) | `scripts/auto_curate.py`는 마커를 출력만 한다. 본문에 대량으로 쓰지 않음 |
 | **프로젝트 점검·보완 기획** | 이 파일 + `/brainstorming` | 평가 → 2~3안 → **spec 승인** → plan → 구현 |
@@ -129,7 +131,7 @@ Agent 담당: crawl·질의회신·제재/회의록 공개분 입수·큐레이�
 
 ## 3. 제약 (반드시 준수)
 
-- **V-249**: 2026-11-27 **전체 해제**. 1파 한도 **X = 2,000,000 비캐시 Tokens**. 연도 PR 한 건씩. 세부 §0.
+- **V-249**: 2026-11-27 **전체 해제**. 1파 한도 **X = 2,000,000 비캐시 Tokens**. 백필은 **분기 PR 한 건씩**(포인터 체인). 세부 §0.
 - **분기 요약 포맷**: `quality-updates-writer` 스킬 없이 링크별 note 블록 형식을 임의로 바꾸지 않는다.
 - **큐레이션 마커**: `<!-- skip -->`, `<!-- source: … -->`를 사용자 지시 없이 대량 변경하지 않는다.
 - **분기 시점**: 분기 문서(`docs/quality-updates/YYYY/YYYY-MM-DD_to_YYYY-MM-DD.md`)와 `mkdocs.yml` nav·`docs/quality-updates/index.md`·`docs/index.md` 최신 링크는 그 분기 다음 달 5일 09:00 KST(1/5·4/5·7/5·10/5) 이후에만 만든다. 그 전에 걸린 백필 항목은 다음 정규 분기 루틴으로 넘긴다. 예외는 윤석님 명시 승인만이며, 허용 경로는 `data/qu-early-allow.txt`에 적는다. `crawl.py`는 `--year`와 `--quarter`를 명시한다. (V-222: 갱신일 전 분기 수행 금지)

@@ -4,6 +4,7 @@
 - 갱신: 2026-11-25 KST(UTC+9), 조율 담당(Mr. Vegetable) executor. 갱신 브랜치 `handover-update-20261125`(base `main` `67fc396a`). LAPTOP-YS가 응답해 2.2절을 읽기 전용 점검 결과로 바꾸고, 11/24 이후 바뀐 PR·봇 상태를 반영했다. 이번 갱신에서 새로 확인한 것은 [확인됨 11/25]로 적었다. 그 밖의 [확인됨]은 11/24 작성 때 확인한 값이다.
 - 정정: 2026-11-26 KST, Cursor 이관 에이전트. #189 머지·`COMMON_DECISIONS.md` 제외·열린 PR·사용자 결정·그록봇 읽기 전용 확인(11/26 07:15~07:22 KST)을 반영한다. 새로 확인한 것은 [확인됨 11/26]·[확인됨 11/26 그록봇]. `[추정]`은 그록봇이 재확인하지 않은 항목에 유지한다. 머지는 윤석님 검토·승인 후.
 - 갱신: 2026-11-27 UTC, Cursor. `main`에 #191–#199 머지. **V-249 전체 해제**(X=2M 비캐시 Tokens, AGENTS.md §0). Automation UI는 **파일럿 전 Enable**(T16 done). GrokBot **deprecated**(앞으로 미사용) · Cursor Automation 이관 완료(T13). [확인됨 11/27]
+- 갱신: 2026-11-30 UTC, Cursor. 백필 Automation 체인(A+1): 포인터 `data/qu-backfill-pointer.txt`·[backfill-automation-prompt.md](docs/project/backfill-automation-prompt.md)·가이드 §7.2. 기준점 **2026-Q3** 골드셋 DoD(T19). 백필은 **분기 한 건씩**(T10). Fail→자체 수정→draft PR→전문가 머지. Q3 raw 핸드오프는 루틴 5a·G8·#212. [확인됨 11/30]
 - 11/24 초안은 quality-updates #187, dart-wrapper #21, disclosure-extractor #14로 각 기본 브랜치에 squash 머지됐다(2026-11-24 12:35~12:36 KST). 이 갱신본은 별도 PR(#190)이다.
 - 표기: [확인됨] 이번 작성에서 직접 확인 / [추정] 기록·봇 보고에 있으나 이번에 재확인 안 함 / [확인 불가] 근거를 찾지 못함 / [접근 불가] 접근 경로 없음(11/24 작성 당시 LAPTOP-YS 오프라인 등).
 - 비밀값(토큰·키·비밀번호·환경변수 값)은 적지 않았다. 이름만 적었다.
@@ -11,7 +12,7 @@
 
 ## 1. 프로젝트 목적과 현재 상태
 
-Quality Updates는 금융위·금감원·회계기준원 등의 회계·감사 규제 자료를 분기별로 정리해 https://quality-updates.onrender.com 에 공개하는 MkDocs 사이트(팀 조직상 Product A)이다 [확인됨: `README.md`, `mkdocs.yml` `site_url`, HTTP 200]. 팀 목표 문서에는 "Quality Updates 생산 파이프라인을 완성하고 안정화한다"가 첫 목표로 적혀 있다 [추정: `/workspace/reports/team-diagnosis-20261122.md` §1]. `main`에 #187–#205가 들어갔다 [확인됨 11/27]. `docs/quality-updates/`에 2012~2026 연도 폴더가 있고 2013(#177)·2012(#183)는 머지, 2011(#184)·2010(#185) draft는 **폐기**(닫힘, T9)이다. **V-249 전체 해제**(2026-11-27, X=2M 비캐시 Tokens, AGENTS.md §0). 분기 운영 정본은 Cursor 가이드·Automation 프롬프트이며 Automation UI는 **등록·Enable**(파일럿 전, T16 done). 다음 정규 분기 루틴 첫 실행은 2027-01-05 09:00 KST이다 [추정: `Cabbage.md` §2].
+Quality Updates는 금융위·금감원·회계기준원 등의 회계·감사 규제 자료를 분기별로 정리해 https://quality-updates.onrender.com 에 공개하는 MkDocs 사이트(팀 조직상 Product A)이다 [확인됨: `README.md`, `mkdocs.yml` `site_url`, HTTP 200]. 팀 목표 문서에는 "Quality Updates 생산 파이프라인을 완성하고 안정화한다"가 첫 목표로 적혀 있다 [추정: `/workspace/reports/team-diagnosis-20261122.md` §1]. `main`에 #187–#212가 들어갔다 [확인됨 11/30]. `docs/quality-updates/`에 2012~2026 연도 폴더가 있고 2013(#177)·2012(#183)는 머지, 2011(#184)·2010(#185) draft는 **폐기**(닫힘, T9)이다. **V-249 전체 해제**(2026-11-27, X=2M 비캐시 Tokens, AGENTS.md §0). **작성/완결성 DoD** SSOT는 [`docs-dev/summary-formats/`](docs-dev/summary-formats/)(+ 제재 [`docs-dev/sanctions-format.md`](docs-dev/sanctions-format.md)); 골드셋 기준 분기는 **2026-Q3**(T19). 흐름: Fail → Agent 자체 수정 → **draft PR** → 전문가 머지(AGENTS §6). 정규 분기 Automation UI는 **등록·Enable**(T16). **백필 Automation**은 별도(포인터 체인, 가이드 §7.2; Enable·Activate는 사용자, T23). 다음 정규 분기 루틴 첫 실행은 2027-01-05 09:00 KST이다 [추정: `Cabbage.md` §2].
 
 ## 2. 자료 위치 지도
 
@@ -206,7 +207,7 @@ PR·커밋 봇 식별 규칙(앞방향만): 라벨 `bot:<봇이름>`(클라우�
 - 열린 이슈 0건 [확인됨 11/26].
 
 ### 6.2 미완료 작업
-- 2013→2000 연도 백필: V-249 **해제됨** — 연도 **한 건씩**, 1파 한도 X=2M Tokens(AGENTS §0). #184·#185 **폐기**(T9). 2011·2010은 T10 신규. 2009~2000 PR 미착수 [확인됨 11/27]. Mint 분류표는 `/workspace/handoff/qu-bf-<연도>/` — 2013·2012 머지 반영, 2011·2010·2009~2000은 표/핸드오프 참고 [확인됨 11/26 그록봇: `Mint.md`·핸드오프].
+- 백필 체인(T10): V-249 **해제됨** — **분기 한 건씩**(동시 1), 포인터 `data/qu-backfill-pointer.txt`(초기 `2026-Q3` → 다음 `2026-Q2`). Format·완결성 DoD Pass 후 draft → 머지 → Automation이 직전 분기. 1파 X=2M. #184·#185 **폐기**(T9). 문서·UI는 T21–T23 [확인됨 11/30]. Mint 분류표는 `/workspace/handoff/qu-bf-<연도>/` — 2013·2012 머지 반영, 그 이전은 표/핸드오프 참고 [확인됨 11/26 그록봇: `Mint.md`·핸드오프].
 - 제재 원본 969폴더 정본: 박스 `/workspace/qu-collect/downloads/sanctions/`(969폴더·1,709파일·약 451MiB). Kale 복사본 `/workspace/handoff/kale-fsc-sfc-sanctions-969-20261121/`. 저장소에는 없음(`downloads/` gitignore). 랩탑에는 전체 트리 없음(회차 19개만) [확인됨 11/26 그록봇].
 - 2012 배포본 제재 절에 작성 지시·공정 문구가 공개 본문에 남아 있음 [추정: `/workspace/reviews/qu-2012-deployed-diagnosis.md`].
 - 2012 Q1 견본(커밋 안 함) `/workspace/reviews/qu-format-lint/sample-2012q1/` [추정: `Cabbage.md` §4].
@@ -215,7 +216,7 @@ PR·커밋 봇 식별 규칙(앞방향만): 라벨 `bot:<봇이름>`(클라우�
 - 회계기준자문위원회 50건 위키 미반입, 품질관리감리 위키 미작성 [추정: `Kale.md` §5-4, §5-7] / 그록봇이 11/24 기준 잔여로 재언급 [확인됨 11/26 그록봇].
 
 ### 6.3 막힌 지점
-- 연도 백필·새 클라우드 에이전트: V-249 해제(X=2M). Automation UI는 이미 Enable(T16 done) [확인됨 11/27].
+- 백필 체인: V-249 해제(X=2M). **정규** Automation은 Enable(T16). **백필** Automation Enable·Activate는 사용자(T23); 에이전트는 생성·Enable 안 함 [확인됨 11/30].
 - #184·#185: **폐기 완료**(T9 done) [확인됨 11/27].
 - `FSS Inspection_Grokbot_MINT/` 처분: 용량·에이전트 읽기 필요성 보고 후 결정. 그 전까지 blocked [확인됨 11/26].
 - 미보도 항목 (가)/(나) 처리, record.md 날짜에 대한 윤석님 답 대기 [추정: `Cabbage.md` §4].
@@ -265,29 +266,30 @@ PR·커밋 봇 식별 규칙(앞방향만): 라벨 `bot:<봇이름>`(클라우�
 | 단계 | 목표 | 완료 기준(명령으로 확인) |
 |---|---|---|
 | M0 이관 기반 | Cursor에서 검증·규칙 문서 정착 | **done** (#191·#192). AGENTS/TASKS, pytest T6, 3.11–3.12 문서 정합 |
-| M1 형식·린트 | 공개 본문 린트·형식 잔여 | `lint_public_body` 도구 개선(#197/T5). 연도 대량 재작성은 M2 |
-| M2 백필 재개 | V-249 해제됨(X=2M) · T9 폐기 완료 | 연도 한 건씩(T10). 2011·2010 신규 → 2009~2000 |
+| M1 형식·린트 | 공개 본문 린트·형식 잔여 | `lint_public_body` 도구 개선(#197/T5). 대량 재작성은 M2 |
+| M2 백필 체인 | V-249 해제(X=2M) · T9 폐기 · DoD(T19) | **분기 한 건씩**(T10). 포인터 Q3→Q2→…→2000-Q1. T21 문서·T23 UI Activate |
 | M3 정규 분기 루틴 | Automation Activate로 첫 실행(T11 **ready**) | 가이드·프롬프트 **done** (#193·#195). Enable·Slack·이관(T13·T16·T20). 시점 V-031·V-222는 실행 조건(큐 blocked 아님) |
 | M4 정리 | 머지된 원격 브랜치 정리(승인 후) | PUBLIC 유지는 결정됨. 브랜치 삭제는 별도 승인 |
 
 ## 11. 봇들이 루틴 업무 외에 맡을 수 있었던 후보 작업 (제안, 근거가 있는 것만)
 - Cabbage: `test_kasb_file_proxy_saves_to_configured_downloads_folder` — 해소됨(§7.1, Task 1·plan 2026-11-26); 조사 후보 아님.
-- Cabbage: `trailing_dot_host` 경고 — 도구/허용목록 개선(T5). 연도 본문 대량 수정은 연도 PR(한 건씩·X 안).
+- Cabbage: `trailing_dot_host` 경고 — 도구/허용목록 개선(T5). 본문 대량 수정은 백필 분기 PR(한 건씩·X 안).
 - Mint: 2012 배포본 진단(`/workspace/reviews/qu-2012-deployed-diagnosis.md`)을 기준으로 2012 재작성 검수표 — 근거 6.2.
 - Kale: 회계기준자문위원회 50건·품질관리감리 위키 반입 설계 문서(실행은 승인 후) — 근거 `Kale.md` §5.
 - Vegetable: 머지된 원격 브랜치 목록 작성(삭제는 승인 후), 봇 라벨 생성안 — 근거 7절 4·10.
 
 ## 12. 다음에 바로 할 일 5개
-1. 백필은 연도 한 건씩·1파 한도 X=2M 안(T10; 2011·2010부터 DoD 신규).
-2. Automation 프롬프트 UI↔정본 일치 점검(가이드 §7.1, 필요 시만).
-3. `lint_public_body` 잔여(T5) — 도구/허용목록.
-4. `FSS Inspection_Grokbot_MINT/` 처분 결정(T7).
-5. (선택) 한도 2차 상향 — 전체 2000년대 백필 전에.
+1. 백필 Automation 문서 PR 머지(T21) 후, 사용자가 UI 등록·Enable·**Activate 1회** → `2026-Q2` draft(T23). 가이드 §7.2.
+2. 이후 백필은 **분기 한 건씩**·머지 체인·X=2M 안(T10). Format·완결성 DoD Pass → draft → 전문가 머지.
+3. 정규 분기 Automation 프롬프트 UI↔정본 일치 점검(가이드 §7.1, 필요 시만). raw 핸드오프는 루틴 5a·G8(#212).
+4. `lint_public_body` 잔여(T5) — 도구/허용목록.
+5. `FSS Inspection_Grokbot_MINT/` 처분 결정(T7). (선택) 한도 2차 상향은 전체 2000년대 전에.
 
 ## 이 문서만으로 이어받기 어려운 부분
 - Render 대시보드(서비스 설정, 환경변수 등록 여부, MCP HTTP 서버 배포 여부) — [접근 불가].
 - 결정 대기함 캔버스·봇 대화 원문 전체는 저장소에 없다(대화 기록 파일은 넣지 않는 방침).
-- GrokBot(`qu` 등)은 **deprecated**이며 앞으로 사용하지 않는다. 정규 분기는 Cursor Automation(T15·T16·T20)만 (T13) [확인됨 11/27].
+- GrokBot(`qu` 등)은 **deprecated**이며 앞으로 사용하지 않는다. 정규 분기는 Cursor Automation(T15·T16·T20)만 (T13). 백필은 **별도** Automation(T21·T23) [확인됨 11/30].
+- Q3 위키(`wiki/`) 직접 쓰기는 Kale·비범위. 분기 raw 복사는 `export_quarterly_raw` 게이트(D1–D6, #212) [확인됨 11/30].
 - Mint 분류표·원문 입수본·제재 969 정본은 봇 박스에만 있다 [확인됨 11/26 그록봇].
 - 랩탑 `C:\dev\quality-updates`는 `fix/sanction-kale-handoff-format` @ `4cfc3561`, untracked `summary_bench/` HTML 4개. main과 다르다 [확인됨 11/26 그록봇].
 - Cursor 사용량 수치는 에이전트가 읽지 못한다. 파일럿 전후 값은 사용자가 알려 줘야 한다 [확인됨 11/27].

@@ -192,6 +192,35 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 
 ---
 
+## 7.2 백필 Automation (정규 분기와 분리 · **UI 등록은 사용자**)
+
+과거 분기를 2026-Q3 골드셋 DoD로 맞추는 **체인**이다. 정규 분기 cron Automation과 프롬프트·트리거를 공유하지 않는다.
+
+| 항목 | 내용 |
+|------|------|
+| 포인터 SSOT | [`data/qu-backfill-pointer.txt`](../../data/qu-backfill-pointer.txt) — 한 줄 `YYYY-QN` = **완료된 최신 분기**. 다음 작업 = **직전 분기** |
+| 기준점 | 초기 `2026-Q3`(골드셋). 첫 **Activate** → `2026-Q2` |
+| 트리거 | (1) 첫 실행: UI Manual/Activate. (2) 이후: 백필 draft PR이 **main에 머지**되고 포인터가 갱신될 때 |
+| 프롬프트 정본 | [backfill-automation-prompt.md](backfill-automation-prompt.md) |
+| 산출 | Format·완결성 DoD Pass 후 **draft PR만** (제목에 `backfill-YYYY-QN`). 동시 백필 PR **1건** |
+| 한도 | V-249 **X = 2,000,000** 비캐시 Tokens. 소진 시 중단·사용자 보고 |
+| 금지 | 머지, force-push, 비밀값, vault `wiki/` 직접 쓰기, GrokBot, #184·#185 부활 |
+| 전문가 | draft PR 머지 여부만 결정 → 머지가 다음 분기 트리거 |
+
+### 7.2.1 사용자 UI 등록 체크리스트 (백필)
+
+1. [cursor.com/automations](https://cursor.com/automations)에서 **새** Automation을 만든다 (분기 Routine과 별개).
+2. Repository = `ypspy/quality-updates`, base `main`.
+3. Trigger = PR merged to `main` (포인터/`backfill-` PR). 첫 기동은 Manual/Activate.
+4. Prompt = [backfill-automation-prompt.md](backfill-automation-prompt.md) 펜스 안 텍스트 전체.
+5. Pull request = draft만. 머지 도구 없음.
+6. **Enable은 사용자만.** 에이전트는 생성·Enable·재설정하지 않는다.
+7. 문서 머지 후 **Activate 1회**로 `2026-Q2` draft PR을 받는다.
+
+Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md). 백필 런도 동일 게이트를 쓴다. `wiki/` 작성은 vault/Kale 비범위.
+
+---
+
 ## 8. 관련 문서·개정 이력
 
 | 문서·경로 | 용도 |
@@ -201,12 +230,15 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 | [curation-rules.md](curation-rules.md) | 큐레이션 규칙 제안 |
 | `scripts/crawl.py` 등 | 레인 A–E 수집 CLI |
 | [pipeline-contract-sync](../superpowers/specs/2026-11-26-pipeline-contract-sync-design.md) | 게이트·exit·Python 계약 |
-| [quarterly-automation-prompt.md](quarterly-automation-prompt.md) | Automation 실행 프롬프트 정본 |
+| [quarterly-automation-prompt.md](quarterly-automation-prompt.md) | 정규 분기 Automation 프롬프트 정본 |
+| [backfill-automation-prompt.md](backfill-automation-prompt.md) | 백필 체인 Automation 프롬프트 정본 |
 | [intake-archive.md](intake-archive.md) | 입수 아카이브 B–E SSOT |
 | [quarterly-automation-docs](../superpowers/specs/2026-11-27-quarterly-automation-docs-design.md) | Automation 문서·V-249 전체 해제 목표 |
+| [quarterly-raw-handoff](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md) | 볼트 raw 핸드오프 DoD (D1–D6) |
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-11-30 | 백필 Automation 체인(A+1): 포인터·§7.2·별도 프롬프트. Q3 기준점 → Activate로 Q2 |
 | 2026-11-30 | 볼트 raw 핸드오프를 루틴 5a·G8로 승격 ([handoff 스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md)) |
 | 2026-11-29 | 레인 A–E 첨부: 전부 수신·완독·요약. `fetch_attachments`를 체크리스트·명령에 명시 |
 | 2026-11-27 | Automation UI **등록됨·활성**(파일럿 전 Enable)으로 상태 정정. V-249 전체 해제(X=2M). 입수 아카이브 SSOT 링크 |
