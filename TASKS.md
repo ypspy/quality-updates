@@ -14,9 +14,9 @@
 |----|------|-----------|------|------|
 | T10 | 백필 체인(포인터): 2026-Q3 기준 → 직전 분기부터 2000-Q1 | **분기 한 건씩** draft PR(동시 1). 포인터 [`data/qu-backfill-pointer.txt`](data/qu-backfill-pointer.txt) 읽기 → target=직전 분기 → Format·[완결성](docs-dev/summary-formats/completeness.md) Fail **자체 수정** → 포인터를 target으로 갱신 → draft(`backfill-YYYY-QN`). 사용자 머지 → Automation이 다음 분기. X=2M 비캐시 안 | **ready** | T8·T9 해제. DoD #201–#204. 체인 A+1(T21). 첫 Activate→2026-Q2. 옛 #184·#185 **폐기** — 재사용 시 DoD 재작성 |
 | T11 | 정규 분기 루틴 **첫 실행 검증** | Cursor Automation **Activate** 스케줄에 따라 기동 → 가이드 §3(레인 A–E)·draft PR. 첫 대상은 갱신일 지난 분기(예: 2027-01-05 09:00 KST 이후 2026-Q4). 프롬프트·Enable·Slack·이관은 T13·T15·T16·T20 | **ready** | 사용자 2026-11-27: blocked 아님. Automation Activate가 실행. V-031·V-222(시점)는 실행 조건이지 큐 차단 아님 |
-| T21 | 백필 Automation 문서·포인터 | 포인터 파일 + [backfill-automation-prompt.md](docs/project/backfill-automation-prompt.md) + 가이드 §7.2 + AGENTS/TASKS 정합. draft PR → 사용자 머지 | **ready** | 계획 A+1. Enable·Activate는 T23(사용자) |
-| T22 | Q3 핸드오버 갭 해소 | HANDOVER M2/§6/§12를 분기 체인·DoD·Fail→draft→머지·백필 Automation·raw 핸드오프로 정합 | **ready** | A+1 Activate 전 문서 보완 |
-| T23 | 백필 Automation UI 등록·Activate | 사용자: 새 Automation 등록·Enable 후 **Activate 1회** → `2026-Q2` draft PR. 에이전트는 Enable 안 함 | **ready**(사용자) | T21 머지 후. 가이드 §7.2.1 |
+| T21 | 백필 Automation 문서·포인터 | 포인터 파일 + [backfill-automation-prompt.md](docs/project/backfill-automation-prompt.md) + 가이드 §7.2 + AGENTS/TASKS 정합. draft PR → 사용자 머지 | **ready** | 계획 A+1. draft [#213](https://github.com/ypspy/quality-updates/pull/213). Enable·Activate는 T23(사용자) |
+| T22 | Q3 핸드오버 갭 해소 | HANDOVER M2/§6/§12를 분기 체인·DoD·Fail→draft→머지·백필 Automation·raw 핸드오프로 정합 | **ready** | A+1 Activate 전 문서 보완. 같은 PR #213 |
+| T23 | 백필 Automation UI 등록·Activate | 사용자: 새 Automation 등록·Enable 후 **Activate 1회** → `2026-Q2` draft PR. 에이전트는 Enable 안 함 | **ready**(사용자) | T21(#213) 머지 후. 가이드 §7.2.1 |
 | T5 | 린트·형식 잔여 (`trailing_dot_host` 등) | 추가 경고 정리. 본문 대량 재작성은 백필 분기 PR(T10) | optional | #197 도구 개선 완료 |
 
 ---
