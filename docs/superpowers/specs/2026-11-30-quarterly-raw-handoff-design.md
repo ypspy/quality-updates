@@ -1,7 +1,7 @@
 # 분기 요약 → vault raw 핸드오프 (안 1 DoD)
 
 **날짜**: 2026-11-30  
-**상태**: 초안 (DoD 사용자 `ok` 2026-11-30)  
+**상태**: 승인됨 (DoD `ok` · 스펙 머지 #211 · 구현 승인 2026-11-30)  
 **선행**: #210 레인 A–E 첨부 전부 수신·완독·요약 (main)  
 **관련**: [2026-11-05-sanction-resolution-wiki-handoff-design.md](2026-11-05-sanction-resolution-wiki-handoff-design.md) §3 볼트 raw 복사, [intake-archive.md](../../project/intake-archive.md) 옵션3, `scripts/export_quarterly_raw.py` · `scripts/quarterly_handoff.py`
 

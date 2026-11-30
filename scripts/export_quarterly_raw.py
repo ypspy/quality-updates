@@ -12,7 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from quarterly_handoff import export_quarter
 
-DEFAULT_DEST = Path(r"C:\dev\obsidian-valut\raw")
+DEFAULT_DEST = Path(r"C:\dev\obsidian-vault\raw")
 _HERE = Path(__file__).resolve().parent
 _REPO_ROOT = _HERE.parent
 _DEFAULT_DOWNLOADS = _REPO_ROOT / "downloads"

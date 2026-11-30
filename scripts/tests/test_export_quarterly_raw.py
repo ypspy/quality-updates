@@ -50,16 +50,18 @@ def test_export_copies_body_pdf_and_note_without_rereading(tmp_path: Path):
     dest = tmp_path / "raw"
     dest.mkdir()
     result = export_quarter(md, downloads, root / "clips", dest, date(2026, 11, 5), repo_root=root)
-    copied_pdf = dest / "quality-updates-sources" / "2026-07-01_to_2026-09-30" / "ifrs.pdf"
+    sources = dest / "quality-updates-sources" / "2026-07-01_to_2026-09-30"
+    copied_pdf = sources / "ifrs.pdf"
     record = dest / "quality-updates-processed" / "2026-07-01_to_2026-09-30"
     repo_record = root / "data" / "quarterly-processed" / "2026-07-01_to_2026-09-30"
     assert copied_pdf.read_bytes() == b"%PDF-1"
-    assert not (dest / "quality-updates-sources" / "2026-07-01_to_2026-09-30" / "ifrs.hwpx").exists()
-    assert not (dest / "quality-updates-sources" / "2026-07-01_to_2026-09-30" / "exam.pdf").exists()
-    assert not (dest / "quality-updates-sources" / "2026-07-01_to_2026-09-30" / "appendix.pdf").exists()
+    assert (sources / "ifrs.hwpx").read_bytes() == b"HWPX"
+    assert not (sources / "exam.pdf").exists()
+    assert not (sources / "appendix.pdf").exists()
     assert "매년 제출" in next(record.glob("*.md")).read_text(encoding="utf-8")
     assert next(repo_record.glob("*.md")).read_bytes() == next(record.glob("*.md")).read_bytes()
     assert result.exit_code == 0
+    assert result.waiting == []
     again = export_quarter(md, downloads, root / "clips", dest, date(2026, 11, 5), repo_root=root)
     assert again.copied == []
     assert next(repo_record.glob("*.md")).read_bytes() == next(record.glob("*.md")).read_bytes()
@@ -245,6 +247,56 @@ def test_default_repo_root_is_parent_of_scripts():
     root = _default_repo_root()
     assert root == Path(__file__).resolve().parents[2]
     assert (root / "scripts" / "quarterly_handoff.py").is_file()
+
+
+def test_default_dest_uses_obsidian_vault_spelling():
+    from export_quarterly_raw import DEFAULT_DEST
+
+    assert "obsidian-vault" in str(DEFAULT_DEST)
+    assert "obsidian-valut" not in str(DEFAULT_DEST)
+
+
+def test_hwp_only_marker_copies_when_file_exists(tmp_path: Path):
+    root = tmp_path / "repo"
+    downloads = root / "downloads"
+    downloads.mkdir(parents=True)
+    (downloads / "only.hwp").write_bytes(b"HWP-BYTES")
+    md = root / "2026-07-01_to_2026-09-30.md"
+    md.write_text(
+        "- (26-09-11) [한글만](https://fsc.go.kr/1)\n"
+        "    <!-- source: hwp|downloads/only.hwp -->\n"
+        "    !!! note \"주요 내용\"\n\n"
+        "        - 사실\n",
+        encoding="utf-8",
+    )
+    dest = tmp_path / "raw"
+    dest.mkdir()
+    result = export_quarter(md, downloads, root / "clips", dest, date(2026, 11, 5), repo_root=root)
+    copied = dest / "quality-updates-sources" / "2026-07-01_to_2026-09-30" / "only.hwp"
+    assert copied.read_bytes() == b"HWP-BYTES"
+    assert result.exit_code == 0
+    assert result.waiting == []
+
+
+def test_missing_source_file_is_waiting_nonzero(tmp_path: Path):
+    root = tmp_path / "repo"
+    downloads = root / "downloads"
+    downloads.mkdir(parents=True)
+    md = root / "2026-07-01_to_2026-09-30.md"
+    md.write_text(
+        "- (26-09-11) [없는 파일](https://fsc.go.kr/1)\n"
+        "    <!-- source: pdf|downloads/missing.pdf -->\n"
+        "    <!-- source: hwp|downloads/missing.hwp -->\n"
+        "    !!! note \"주요 내용\"\n\n"
+        "        - 사실\n",
+        encoding="utf-8",
+    )
+    dest = tmp_path / "raw"
+    dest.mkdir()
+    result = export_quarter(md, downloads, root / "clips", dest, date(2026, 11, 5), repo_root=root)
+    assert result.exit_code == 1
+    assert "missing.pdf" in result.waiting
+    assert "missing.hwp" in result.waiting
 
 
 def test_omitted_repo_root_is_not_the_markdown_parent(tmp_path: Path, monkeypatch):
