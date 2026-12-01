@@ -27,7 +27,7 @@ Do:
    - Completeness: docs-dev/summary-formats/completeness.md
    - Format families: docs-dev/summary-formats/ (+ sanctions: docs-dev/sanctions-format.md)
    - Writer skill + gold-excerpts; self-fix Fail before opening a PR.
-3. If attachments/sources are in scope for the quarter, follow fetch_attachments / summarize contracts as in the quarterly guide: .hwp/.hwpx need sidecar on save (non-zero on failure); SUMMARIZE reads sidecar ({original}.md); reconvert if needed via convert_hwp_sidecars.py. Run export_quarterly_raw.py for the quarter (dest per intake-archive §4.1; hwp/hwpx export = binary + sidecar; if vault dest missing use --dest for a verify path; waiting/conflict = failure).
+3. If attachments/sources are in scope for the quarter, follow fetch_attachments / summarize contracts as in the quarterly guide: .hwp/.hwpx need sidecar on save (non-zero on failure); SUMMARIZE reads sidecar ({original}.md); reconvert if needed via convert_hwp_sidecars.py. Run export_quarterly_raw.py (dest: QU_RAW_DEST → $QU_RAW_DEST/{YYYY-QN}/, or --dest; see raw-cloud-handoff-prompt.md; hwp/hwpx = binary + sidecar; waiting/conflict = failure).
 4. Validation gates (non-zero = do not open PR until fixed): cd scripts && python -m pytest tests/ -q; python scripts/validate_content.py --strict; python scripts/lint_public_body.py; mkdocs build --strict; npm run lint:md; python scripts/export_corpus.py --strict.
 5. Update data/qu-backfill-pointer.txt to the target quarter (e.g. 2026-Q2) in the same change set.
 6. Open a **draft** pull request only. Title must include backfill-YYYY-QN (the target). Body must list DoD axes checked, gate results, pointer old→new, and any waiting/conflict notes. One open backfill PR at a time.

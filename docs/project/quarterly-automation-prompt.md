@@ -17,7 +17,7 @@ Timing: only run for a calendar quarter whose update instant (next month day 5 0
 
 Do:
 1. Confirm target year/quarter from the calendar.
-2. Lane A: crawl.py (dry-run recommended first), then curation markers, fetch_attachments.py so every page attachment is saved and marked; every .hwp/.hwpx must get a markdown sidecar ({original}.md) on save — non-zero exit on sidecar failure → stop the routine. quality-updates-writer SUMMARIZE (read every marked attachment fully: hwp/hwpx = sidecar body, not extract_hwp.py), nav/index draft, prepare_deploy, export_corpus --strict, export_quarterly_raw.py for the quarter (copy every source-marker attachment plus required hwp/hwpx sidecars to vault raw/; if vault dest is missing use --dest for a verify path and treat waiting/conflict as failure), validation gates.
+2. Lane A: crawl.py (dry-run recommended first), then curation markers, fetch_attachments.py so every page attachment is saved and marked; every .hwp/.hwpx must get a markdown sidecar ({original}.md) on save — non-zero exit on sidecar failure → stop the routine. quality-updates-writer SUMMARIZE (read every marked attachment fully: hwp/hwpx = sidecar body, not extract_hwp.py), nav/index draft, prepare_deploy, export_corpus --strict, export_quarterly_raw.py for the quarter (every source-marker attachment + hwp/hwpx sidecars; waiting/conflict = failure). Raw dest: docs/project/raw-cloud-handoff-prompt.md — prefer QU_RAW_DEST=…/quality-updates-raw (writes $QU_RAW_DEST/{YYYY-QN}/); else --dest for Cloud verify then Drive zip/MANIFEST if no sync. Durable copy is Drive quality-updates-raw/{YYYY-QN}/. Do not write wiki/.
 3. Lane B: crawl_fss_replies.py (limit 1 smoke then full as existing CLI). Receive every attachment; on each .hwp/.hwpx write sidecar on save (non-zero on failure); read sidecar for summarize/export contracts.
 4. Lane C: crawl_kasb_replies.py. Same HWP/HWPX sidecar on save and read.
 5. Lane D: ingest publicly available FSC/SFC agendas/decisions/minutes (all attachment types offered, including HWP); attach_sanction_minutes as needed; HWP/HWPX sidecar on save. Do not force unpublished minutes on the same day; on this run also do 1d′ for the previous quarter’s still-missing D items.
@@ -27,7 +27,7 @@ Do:
 Never:
 - Merge the PR, mark ready for review unless the human already asked, force-push, or push to main.
 - Commit secrets, tokens, or env values (repo is PUBLIC).
-- Write directly to the Obsidian vault.
+- Write directly to Obsidian wiki/; raw goes only via export_quarterly_raw + Drive/vault dest contract (intake-archive §4.1).
 - Bypass quarter timing / early-allow rules for nav or crawl.
 - Use or re-enable deprecated GrokBot routines (qu, qu-2, fss-b0000291).
 - Bulk-edit curation markers outside the routine need; follow AGENTS.md.

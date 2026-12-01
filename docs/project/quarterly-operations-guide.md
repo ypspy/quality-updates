@@ -57,7 +57,7 @@
 | 3 | 요약 | A | Agent | `quality-updates-writer` SUMMARIZE: 첨부 **완독** 후 요약. `hwp`/`hwpx` 마커는 sidecar 본문으로 완독 (당일 반영된 D·E 공개분 포함) | note 블록 |
 | 4 | nav/index | A | Agent | 갱신일 이후 초안, 자동 머지 없음 | draft PR에 포함 |
 | 5 | 배포 전처리 | A | Agent | `prepare_deploy`, `export_corpus --strict`, 게이트 | CI + corpus · **draft PR** |
-| 5a | 볼트 raw 핸드오프 | A | Agent | `export_quarterly_raw.py <분기.md>` (dest 계약: [intake-archive §4.1](intake-archive.md)). source 마커 첨부 **전부** 복사. `hwp`/`hwpx`는 바이너리 + `{원본}.md` sidecar **둘 다** 필수. `waiting`/`conflict`면 exit ≠ 0 → 루틴 중단 | stdout `copied`/`skipped`/`waiting`/`conflict` |
+| 5a | 볼트/클라우드 raw 핸드오프 | A | Agent | `export_quarterly_raw.py` (`raw_dest`: `QU_RAW_DEST`→`/{YYYY-QN}/` 또는 `--dest`; [intake-archive §4.1](intake-archive.md), [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md)). 마커 첨부 전부. `hwp`/`hwpx` = 바이너리+sidecar. 정본 = Drive `quality-updates-raw/{YYYY-QN}/`. `waiting`/`conflict` → 중단 | stdout `dest`/`copied`/… |
 | 5b | 머지·배포 | — | 전문가 | **최종 배포 전 PR 머지 결정만** | Render |
 
 루틴 표 밖(한 줄·링크만): B0000291 **주간**.
