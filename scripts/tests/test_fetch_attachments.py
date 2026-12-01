@@ -1,12 +1,14 @@
 # -*- coding: utf-8 -*-
 import os
 import sys
+from pathlib import Path
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import auto_curate
 import editor.source_fetch as source_fetch
 import fetch_attachments
+from crawler.fss_hwp_text import HwpConvertError
 from fetch_attachments import needs_attachment_fetch
 
 
@@ -50,6 +52,13 @@ def _fake_fetch(calls):
     return fake_fetch
 
 
+def _fake_write_hwp_sidecar(binary, **kwargs):
+    path = Path(binary)
+    out = Path(str(path) + ".md")
+    out.write_text("x" * 80 + "\n", encoding="utf-8")
+    return out
+
+
 def test_needs_attachment_fetch_respects_skip_and_link_only():
     decision = auto_curate.Decision(
         state="needs_summary",
@@ -70,6 +79,7 @@ def test_needs_attachment_fetch_respects_skip_and_link_only():
 def test_run_writes_markers_for_every_attachment(monkeypatch, tmp_path):
     calls = []
     monkeypatch.setattr(source_fetch, "fetch_url", _fake_fetch(calls))
+    monkeypatch.setattr("editor.page_attachments.write_hwp_sidecar", _fake_write_hwp_sidecar)
     md_path = tmp_path / "quarter.md"
     md_path.write_text(QUARTER, encoding="utf-8")
     root = tmp_path
@@ -102,6 +112,40 @@ def test_run_writes_markers_for_every_attachment(monkeypatch, tmp_path):
     assert again.updated == 0
     assert list(folder.glob("notice*.pdf")) == [folder / "notice.pdf"]
     assert (folder / "notice.hwp").is_file()
+    assert (folder / "notice.hwp.md").is_file()
+    assert (folder / "extra.hwpx.md").is_file()
+
+
+def test_main_returns_nonzero_when_sidecar_write_fails(monkeypatch, tmp_path):
+    calls = []
+    monkeypatch.setattr(source_fetch, "fetch_url", _fake_fetch(calls))
+
+    def fail_sidecar(binary, **kwargs):
+        raise HwpConvertError("sidecar too short")
+
+    monkeypatch.setattr("editor.page_attachments.write_hwp_sidecar", fail_sidecar)
+
+    real_run = fetch_attachments.run
+
+    def run_under_tmp(md_path, *, report_path, root, folder):
+        folder = tmp_path / "downloads"
+        folder.mkdir(parents=True, exist_ok=True)
+        return real_run(md_path, report_path=report_path, root=tmp_path, folder=folder)
+
+    monkeypatch.setattr(fetch_attachments, "run", run_under_tmp)
+    md_path = tmp_path / "quarter.md"
+    md_path.write_text(
+        "- (26-03-01) [보도](https://www.fsc.go.kr/no010101/1)\n<!-- source: pdf|pending -->\n",
+        encoding="utf-8",
+    )
+    report_path = tmp_path / "downloads" / "fetch-attachments-report.md"
+    code = fetch_attachments.main([
+        str(md_path),
+        "--report",
+        str(report_path),
+    ])
+    assert code == 1
+    assert "sidecar" in report_path.read_text(encoding="utf-8").lower()
 
 
 def test_page_failure_is_reported_and_does_not_invent_markers(monkeypatch, tmp_path):

@@ -230,6 +230,8 @@ def main(argv: list[str] | None = None) -> int:
     summary = run(md_path, report_path=report_path, root=root, folder=folder)
     print(summary.stdout_line())
     print(f"보고: {report_path}")
+    if any(item.errors for item in summary.reports):
+        return 1
     return 0
 
 
