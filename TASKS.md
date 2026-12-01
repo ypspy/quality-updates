@@ -16,6 +16,7 @@
 | T10 | 백필 체인(포인터): 2026-Q3 기준 → 직전 분기부터 2000-Q1 | **분기 한 건씩** draft PR(동시 1). 포인터 [`data/qu-backfill-pointer.txt`](data/qu-backfill-pointer.txt) 읽기 → target=직전 분기 → Format·[완결성](docs-dev/summary-formats/completeness.md) Fail **자체 수정** → 포인터를 target으로 갱신 → draft(`backfill-YYYY-QN`). 사용자 머지 → Automation이 다음 분기. X=2M 비캐시 안 | **ready** | T23 Activate 후 첫 대상 `2026-Q2`. DoD #201–#204. 옛 #184·#185 **폐기** |
 | T11 | 정규 분기 루틴 **첫 실행 검증** | Cursor Automation **Activate** 스케줄에 따라 기동 → 가이드 §3(레인 A–E)·draft PR. 첫 대상은 갱신일 지난 분기(예: 2027-01-05 09:00 KST 이후 2026-Q4). 프롬프트·Enable·Slack·이관은 T13·T15·T16·T20 | **ready** | 사용자 2026-11-27: blocked 아님. Automation Activate가 실행. V-031·V-222(시점)는 실행 조건이지 큐 차단 아님 |
 | T5 | 린트·형식 잔여 (`trailing_dot_host` 등) | 추가 경고 정리. 본문 대량 재작성은 백필 분기 PR(T10) | optional | #197 도구 개선 완료 |
+| T24 | HWP sidecar **M5**: Whale→PDF 운영 폐기 | 소유자 표본 통과 후 살아 있는 문서에서 Whale/`pending_whale` HWP→PDF 루틴 제거. 역사 `docs/project/records/*` 보존 | **optional**(후속) | [sidecar design](docs/superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md) M5·M1–M4 구현 후. Whale 폐기 **실행은 지금 하지 않음** |
 
 ---
 

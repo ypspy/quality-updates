@@ -7,7 +7,8 @@ have a summary note, are left alone. Bare links use the same classification as
 ``auto_curate.py``.
 
 Every attachment on the page is saved and linked with ``<!-- source: … -->``.
-This script does not convert file formats.
+``.hwp`` / ``.hwpx`` downloads also get a sibling ``.md`` sidecar (hard-fail on
+conversion error). Other formats are stored as-is; ``.hml`` is not converted here.
 
 Example::
 
@@ -230,6 +231,8 @@ def main(argv: list[str] | None = None) -> int:
     summary = run(md_path, report_path=report_path, root=root, folder=folder)
     print(summary.stdout_line())
     print(f"보고: {report_path}")
+    if any(item.errors for item in summary.reports):
+        return 1
     return 0
 
 

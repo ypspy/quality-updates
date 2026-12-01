@@ -15,6 +15,10 @@ from urllib.parse import parse_qs, unquote, urljoin, urlsplit, urlunsplit
 import requests
 from bs4 import BeautifulSoup
 
+from crawler.fss_hwp_text import HwpConvertError
+
+from hwp_sidecar import write_hwp_sidecar
+
 from . import config, download_helpers, source_fetch
 from .html_sanitize import narrow_preview_html
 
@@ -520,11 +524,17 @@ def _save_download(
     else:
         fname = download_helpers.safe_attachment_storage_name(hint, body, fallback_stem="attachment")
     path = _store_body(folder, fname, body)
+    saved_type = source_type_for_filename(path.name)
+    if Path(path.name).suffix.lower() in {".hwp", ".hwpx"}:
+        try:
+            write_hwp_sidecar(path)
+        except HwpConvertError as exc:
+            raise AttachmentFetchError(f"HWP sidecar 변환 실패: {exc}", 502) from exc
     rel = path.resolve().relative_to(root.resolve()).as_posix()
     if not rel.startswith("downloads/"):
         raise AttachmentFetchError("downloads 폴더 밖에 저장할 수 없습니다.", 500)
     return SavedAttachment(
-        source_type=source_type_for_filename(path.name),
+        source_type=saved_type,
         ref=rel,
         name=path.name,
         path=path,
@@ -546,18 +556,14 @@ def _store_body(folder: Path, filename: str, body: bytes) -> Path:
 
 
 def _drop_saved_hwp_matching_pdf(saved: list[SavedAttachment]) -> tuple[list[SavedAttachment], list[str]]:
+    """Report-only stem matching; HWP binaries are never deleted."""
     pdf_keys = {attachment_match_key(item.name) for item in saved if item.source_type == "pdf"}
     pdf_keys.discard("")
-    kept: list[SavedAttachment] = []
-    dropped: list[str] = []
-    for item in saved:
-        key = attachment_match_key(item.name)
-        if item.source_type == "hwp" and key and key in pdf_keys:
-            try:
-                item.path.unlink()
-            except OSError:
-                pass
-            dropped.append(item.name)
-            continue
-        kept.append(item)
-    return kept, dropped
+    dropped = [
+        item.name
+        for item in saved
+        if item.source_type == "hwp"
+        and attachment_match_key(item.name)
+        and attachment_match_key(item.name) in pdf_keys
+    ]
+    return list(saved), dropped

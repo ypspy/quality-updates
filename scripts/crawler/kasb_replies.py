@@ -15,7 +15,11 @@ import requests
 import yaml
 from bs4 import BeautifulSoup
 
+from hwp_sidecar import sidecar_path, write_hwp_sidecar
+
 from . import fss_hwp_text
+
+HwpConvertError = fss_hwp_text.HwpConvertError
 
 LIST_URL = "https://www.kasb.or.kr/front/board/allReplySummaryList.do"
 DOWNLOAD_URL = "https://www.kasb.or.kr/commonFile/fileDownload.do"
@@ -190,6 +194,7 @@ def _extract_pdf(data: bytes) -> tuple[str, str]:
 
 
 _TEMP_PATH = re.compile(r"/tmp/(?:tmp|fss-hwp-|kasb-hwp-)[A-Za-z0-9_.-]*")
+_HWP_STATUS = {".hwp": "hwp_parsed", ".hwpx": "hwpx_parsed"}
 _SUCCESS_STATUS = {"ok", "hwp_parsed", "hwpx_parsed"}
 _BODY_STATUS = _SUCCESS_STATUS | {"partial"}
 _REV_RE = re.compile(r"[A-Za-z0-9._-]+")
@@ -324,6 +329,37 @@ def _extract_hwp(data: bytes, *, timeout: float = 90, hwp_to_html=None) -> tuple
             except OSError:
                 pass
         ole.close()
+
+
+def _extract_hwp_path(path: Path, *, timeout: float = 90) -> tuple[str, str]:
+    suffix = path.suffix.lower()
+    if suffix not in _HWP_STATUS:
+        return ("unsupported", "failed")
+    try:
+        write_hwp_sidecar(path, timeout=timeout)
+        text = sidecar_path(path).read_text(encoding="utf-8").strip()
+        return (text, _HWP_STATUS[suffix])
+    except HwpConvertError as exc:
+        return (_short_error(exc), "failed")
+    except Exception as exc:
+        return (_short_error(exc), "failed")
+
+
+def extract_saved_path(path: Path, *, timeout: float = 90) -> tuple[str, str]:
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        try:
+            return _extract_pdf(path.read_bytes())
+        except Exception as exc:
+            return (_short_error(exc), "failed")
+    if suffix == ".hwpx" or suffix == ".hwp":
+        return _extract_hwp_path(path, timeout=timeout)
+    if suffix == ".xlsx":
+        try:
+            return _extract_xlsx(path.read_bytes())
+        except Exception as exc:
+            return (_short_error(exc), "failed")
+    return ("unsupported", "failed")
 
 
 def extract_bytes(filename: str, data: bytes) -> tuple[str, str]:
@@ -517,10 +553,12 @@ def crawl_archive(
                 sections = []
                 for filename, payload in pending:
                     path = directory / filename
-                    data = path.read_bytes() if payload is None else payload
                     if payload is not None:
                         path.write_bytes(payload)
-                    text, status = extract_bytes(filename, data)
+                    if path.is_file():
+                        text, status = extract_saved_path(path)
+                    else:
+                        text, status = ("missing", "failed")
                     sections.append((filename, text, status))
                 moment = now() if now else datetime.now(timezone.utc)
                 if moment.tzinfo is None:
@@ -763,12 +801,32 @@ def extract_local(
     """커밋된 첨부만 다시 읽는다. 네트워크를 쓰지 않는다.
 
     대상은 ``partial`` 또는 ``failed`` 인 ``.hwp`` 다. ``reextract_hwpx`` 이면
-    상태가 ``ok`` 인 ``.hwpx`` 도 다시 읽는다. 이미 성공한 첨부와 PDF, XLSX 는
-    그대로 둔다. 같은 아카이브를 다시 실행하면 바이트가 같다.
+    상태가 ``ok`` 인 ``.hwpx`` 도 sidecar로 다시 읽는다. 변환 실패는 ``failed``.
+    이미 성공한 첨부와 PDF, XLSX 는 그대로 둔다.
     """
     counts = {"parsed": 0, "failed": 0, "partial": 0, "skipped": 0}
     if not archive.is_dir():
         return counts
+    if hwp_to_html is not None:
+
+        def _legacy_write(binary: Path, **kwargs):
+            suffix = binary.suffix.lower()
+            if suffix == ".hwpx":
+                text = fss_hwp_text.hwpx_to_text(binary.read_bytes())
+            else:
+                text = fss_hwp_text.html_to_markdown(
+                    hwp_to_html(binary, kwargs.get("timeout", timeout))
+                )
+            cleaned = (text or "").strip()
+            if not cleaned:
+                raise HwpConvertError(f"empty sidecar: {binary.name}")
+            out = sidecar_path(binary)
+            out.write_text(cleaned + "\n", encoding="utf-8")
+            return out
+
+        write_sidecar = _legacy_write
+    else:
+        write_sidecar = write_hwp_sidecar
     updates: dict[str, str] = {}
     for path in sorted(item for item in archive.glob("*/item.md") if item.is_file()):
         text = path.read_text(encoding="utf-8")
@@ -789,14 +847,15 @@ def extract_local(
             file_path = path.parent / name
             if not file_path.is_file():
                 extracted, new_status = ("missing file", "failed")
-            elif Path(name).suffix.lower() == ".hwpx":
-                extracted, new_status = _extract_hwpx(file_path.read_bytes())
             else:
-                extracted, new_status = _extract_hwp(
-                    file_path.read_bytes(),
-                    timeout=timeout,
-                    hwp_to_html=hwp_to_html,
-                )
+                try:
+                    write_sidecar(file_path, timeout=timeout)
+                    extracted = sidecar_path(file_path).read_text(encoding="utf-8").strip()
+                    new_status = _HWP_STATUS[Path(name).suffix.lower()]
+                except (subprocess.TimeoutExpired, HwpConvertError, OSError) as exc:
+                    extracted, new_status = (_short_error(exc), "failed")
+                except Exception as exc:
+                    extracted, new_status = (_short_error(exc), "failed")
             body = _replace_attachment_section(body, name, _attachment_payload(extracted, new_status))
             new_statuses.append(new_status)
             changed = True
@@ -835,12 +894,28 @@ def _validated_rev(sibling_rev: str) -> str:
     return sibling_rev
 
 
+def _copy_item_sidecars(source_dir: Path, dest_dir: Path, seq: str) -> None:
+    """Copy ``*.hwp.md`` / ``*.hwpx.md`` into ``dest_dir/{seq}/`` beside flat ``{seq}.md``."""
+    dest_item_dir = dest_dir / seq
+    for path in sorted(source_dir.glob("*.md")):
+        stem = path.name
+        if stem == "item.md":
+            continue
+        if not (stem.endswith(".hwp.md") or stem.endswith(".hwpx.md")):
+            continue
+        _count_write(dest_item_dir / stem, path.read_bytes())
+
+
 def copy_archive_markdown(
     archive: Path,
     dest: Path,
     *,
     sibling_rev: str | None = None,
 ) -> tuple[int, int] | tuple[int, int, int]:
+    """item.md를 dest로 복사한다. 기본 경로에서는 첨부 HWP sidecar 도 함께 복사한다.
+
+    sibling_rev 가 있으면 ``item.md`` 와 manifest 만 복사하며 sidecar 는 복사하지 않는다.
+    """
     if sibling_rev is None:
         dest.mkdir(parents=True, exist_ok=True)
         copied = 0
@@ -853,6 +928,7 @@ def copy_archive_markdown(
                 skipped += 1
                 continue
             target.write_bytes(item.read_bytes())
+            _copy_item_sidecars(item.parent, dest, item.parent.name)
             copied += 1
         return copied, skipped
     rev = _validated_rev(sibling_rev)

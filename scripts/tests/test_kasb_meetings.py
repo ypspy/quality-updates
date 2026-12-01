@@ -12,6 +12,19 @@ from crawler import kasb_meetings
 FIXTURES = kasb_meetings.default_fixture_dir()
 
 
+@pytest.fixture(autouse=True)
+def _stub_kasb_meetings_hwp_sidecar(monkeypatch):
+    from hwp_sidecar import sidecar_path
+
+    def fake_write(binary, **kwargs):
+        path = Path(binary)
+        out = sidecar_path(path)
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(kasb_meetings, "write_hwp_sidecar", fake_write)
+
+
 def _read(name: str) -> str:
     return (FIXTURES / name).read_text(encoding="utf-8")
 
@@ -1307,3 +1320,63 @@ def test_gather_rows_selects_only_the_requested_committee():
     assert [row.seq for row in advisory] == ["9002", "1124"]
     accounting = kasb_meetings.gather_rows(fetch_page, limit=1, seqs=None)
     assert [row.seq for row in accounting] == ["1109"]
+
+
+def test_collect_writes_hwp_sidecar_after_save(tmp_path, monkeypatch):
+    from hwp_sidecar import sidecar_path
+
+    called: list[Path] = []
+
+    def tracking_write(binary, **kwargs):
+        path = Path(binary)
+        called.append(path)
+        out = sidecar_path(path)
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(kasb_meetings, "write_hwp_sidecar", tracking_write)
+    rows = [
+        row
+        for row in kasb_meetings.parse_list_page(_read("list.html"))
+        if row.seq == "1105"
+    ]
+    fetch_view, fetch_meet, fetch_file = _fetchers()
+    kasb_meetings.collect(
+        tmp_path,
+        rows,
+        fetch_view=fetch_view,
+        fetch_meet=fetch_meet,
+        fetch_file=fetch_file,
+    )
+    folder = tmp_path / "2026-회계기준위원회-1회"
+    hwp_files = sorted(path for path in folder.rglob("*.hwp") if path.is_file())
+    assert hwp_files
+    assert sorted(called) == hwp_files
+    for path in hwp_files:
+        assert (Path(str(path) + ".md")).is_file()
+
+
+def test_collect_hwp_sidecar_failure_marks_failed(tmp_path, monkeypatch):
+    from crawler.fss_hwp_text import HwpConvertError
+
+    def fail_write(binary, **kwargs):
+        raise HwpConvertError("sidecar too short")
+
+    monkeypatch.setattr(kasb_meetings, "write_hwp_sidecar", fail_write)
+    rows = [
+        row
+        for row in kasb_meetings.parse_list_page(_read("list.html"))
+        if row.seq == "1105"
+    ]
+    fetch_view, fetch_meet, fetch_file = _fetchers()
+    result = kasb_meetings.collect(
+        tmp_path,
+        rows,
+        fetch_view=fetch_view,
+        fetch_meet=fetch_meet,
+        fetch_file=fetch_file,
+    )
+    assert result["counts"]["failed"] == 1
+    assert result["counts"]["saved"] == 0
+    state = kasb_meetings.load_state(tmp_path / "_state.json")
+    assert "1105" in state["failed"]

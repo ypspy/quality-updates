@@ -6,6 +6,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import attach_sanction_minutes as asm
+
 from attach_sanction_minutes import (
     DecisionPost,
     attach_minutes,
@@ -14,6 +16,19 @@ from attach_sanction_minutes import (
     meeting_key,
     select_minutes_pdf,
 )
+
+@pytest.fixture(autouse=True)
+def _stub_sanctions_hwp_sidecar(monkeypatch):
+    from hwp_sidecar import sidecar_path
+
+    def fake_write(binary, **kwargs):
+        path = Path(binary)
+        out = sidecar_path(path)
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(asm, "write_hwp_sidecar", fake_write)
+
 
 PRESS = """### 금융위원회
 
@@ -1920,3 +1935,92 @@ def test_masked_fsc_decision_links_to_the_press_url(tmp_path):
     assert f"| 337 | decision | {FSC_MASKED} | 예 | https://fsc.go.kr/no010101/85337 | 의안번호 |" in record
     assert f"| 212 | decision | {samjong_decision} | 아니오 | unmatched |  |" in record
     assert "| 249 | decision | (의결서) 의결 249. 조사결과 조치안.pdf | 아니오 | unmatched |  |" in record
+
+
+def test_place_sanction_bundle_writes_hwp_sidecar(tmp_path, monkeypatch):
+    from attach_sanction_minutes import place_sanction_bundle
+    from hwp_sidecar import sidecar_path
+
+    called: list[Path] = []
+
+    def tracking_write(binary, **kwargs):
+        path = Path(binary)
+        called.append(path)
+        out = sidecar_path(path)
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(asm, "write_hwp_sidecar", tracking_write)
+    key = (2026, "증선위", "정기", 15)
+    place_sanction_bundle(
+        tmp_path,
+        key,
+        "# placeholder\n",
+        [("minutes", "minutes.hwp", b"hwp-bytes")],
+    )
+    minutes = tmp_path / "2026-증선위-15차" / "minutes.hwp"
+    assert minutes.is_file()
+    assert called == [minutes]
+    assert sidecar_path(minutes).is_file()
+
+
+def test_http_download_writes_hwp_sidecar(tmp_path, monkeypatch):
+    from hwp_sidecar import sidecar_path
+
+    called: list[Path] = []
+
+    def tracking_write(binary, **kwargs):
+        path = Path(binary)
+        called.append(path)
+        out = sidecar_path(path)
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(asm, "write_hwp_sidecar", tracking_write)
+
+    class Response:
+        content = b"hwp-body"
+        status_code = 200
+
+        def raise_for_status(self) -> None:
+            return None
+
+    import requests
+
+    monkeypatch.setattr(asm.time, "sleep", lambda _seconds: None)
+    asm._requests_made = 0
+    asm._request_delay = 0
+    monkeypatch.setattr(requests, "get", lambda url, timeout=30, headers=None: Response())
+    dest = tmp_path / "제14차 의사록.hwp"
+    asm._http_download("https://example.test/minutes", dest)
+    assert dest.read_bytes() == b"hwp-body"
+    assert called == [dest]
+    assert sidecar_path(dest).is_file()
+
+
+def test_http_download_sidecar_failure_propagates(tmp_path, monkeypatch):
+    from crawler.fss_hwp_text import HwpConvertError
+
+    def fail_write(binary, **kwargs):
+        raise HwpConvertError("sidecar too short")
+
+    monkeypatch.setattr(asm, "write_hwp_sidecar", fail_write)
+
+    class Response:
+        content = b"hwp-body"
+        status_code = 200
+
+        def raise_for_status(self) -> None:
+            return None
+
+    import pytest
+    import requests
+
+    monkeypatch.setattr(asm.time, "sleep", lambda _seconds: None)
+    asm._requests_made = 0
+    asm._request_delay = 0
+    monkeypatch.setattr(requests, "get", lambda url, timeout=30, headers=None: Response())
+    dest = tmp_path / "minutes.hwp"
+    with pytest.raises(HwpConvertError):
+        asm._http_download("https://example.test/minutes", dest)
+    assert dest.is_file()

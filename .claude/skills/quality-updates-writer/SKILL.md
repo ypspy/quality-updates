@@ -138,7 +138,7 @@ TaskUpdate → in_progress. 아래 우선순위 표 적용. 결정 후 TaskUpdat
 | 4 | "관련 PDF" 요청 | `downloads/1.pdf` 사용. 없으면 경로 확인 요청 |
 | 5 | "최근 PDF" 요청 | `downloads/` 수정일 내림차순 첫 번째 파일 사용. 0건이면 경로 요청 |
 
-**완성 요건 (첨부)**: 요약 대상 항목의 첨부 파일을 **모두** 받는다 → 마커에 있는 원문을 **끝까지** 읽는다 → 그 내용만으로 요약한다.
+**완성 요건 (첨부)**: 요약 대상 항목의 첨부 파일을 **모두** 받는다 → 마커에 있는 원문을 **끝까지** 읽는다 → 그 내용만으로 요약한다. `.hwp`/`.hwpx` 완독 = 마커 경로에 붙인 sidecar(`…/name.hwp.md` 등); `extract_hwp.py`는 이 파이프라인에서 쓰지 않는다.
 
 `fetch_attachments.py`(또는 편집기 동일 경로)로 페이지 첨부를 모두 받아 `<!-- source: … -->`를 붙인다. 처리 기록이 `data/quarterly-processed/{분기 stem}/{YY-MM-DD}-{제목 앞 40자}.md`에 있고, 그 기록이 **같은 첨부 집합을 이미 완독**한 결과일 때만 기록을 재사용한다. 그렇지 않으면 첨부를 다시 끝까지 읽는다. 새로 확인한 사실은 표준 입력으로 `python scripts/write_quarterly_record.py <분기.md> --title <제목> --append-facts`에 넘긴다. `pdf_extracted.txt` 전문은 넘기지 않는다.
 
@@ -152,7 +152,7 @@ TaskUpdate → in_progress. 아래 우선순위 표 적용. 결정 후 TaskUpdat
 
 - 항목의 source 마커를 **모두** 사용한다. PDF가 있어도 같은 stem의 HWP/HWPX를 건너뛰지 않는다.
 - `pdf` 마커마다 `scripts/pdf_path.txt`에 경로를 쓰고 `scripts/extract_pdf.py`로 추출한다. 순서는 마커 순서. 추출문을 **끝까지** 읽은 뒤 요약에 반영한다.
-- `hwp` 마커(`.hwp` `.hwpx` `.hml`)마다 `scripts/extract_hwp.py`로 텍스트를 추출하고 **끝까지** 읽는다.
+- `hwp` 마커(`.hwp` `.hwpx` `.hml`)마다 repo-root 기준 `{마커 경로}.md` sidecar를 열어 **끝까지** 읽는다. sidecar가 없으면 요약하지 않고 변환(`convert_hwp_sidecars.py` 또는 수집/fetch 재실행)을 먼저 한다.
 - `file` 마커(zip·오피스 등)는 받아 둔 첨부다. 열 수 있는 본문은 끝까지 읽고, 못 열면 `web`/`clip`/`shot`으로 보완한다.
 - `web` `clip` `shot` 은 아래 규칙을 따른다. 파일 마커와 함께 있으면 파일 추출을 먼저 하고, 파일에서 확인되지 않은 부분만 미리보기·클립을 본다.
 

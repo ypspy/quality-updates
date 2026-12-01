@@ -6,7 +6,7 @@
 분기마다 “그 분기 DB”를 새로 만들지 않는다. 정규 루틴 1b–1e는 **누적 저장소에 키가 있으면 skip**, 없으면(또는 실패 재시도면) 추가한다.  
 공개 노출은 아카이브 전체가 아니라 **분기 md·corpus**다. 파이프라인은 **볼트에 직접 쓰지 않는다** (`export_*_raw`는 별도 복사).
 
-**첨부 완성 요건 (B–E):** 페이지·회차의 첨부 파일을 **모두** 받고, 본문을 **끝까지** 읽는다. 요약이 필요한 항목은 그 내용으로 요약한다.
+**첨부 완성 요건 (B–E):** 페이지·회차의 첨부 파일을 **모두** 받고, 본문을 **끝까지** 읽는다. `.hwp`/`.hwpx`는 저장 직후 마크다운 sidecar(`{원본}.md`)가 있어야 하며, 생성 실패 시 해당 건·런을 실패로 둔다. 완독·export는 sidecar 본문(바이너리는 gitignore·볼트에 sidecar 복사). 요약이 필요한 항목은 그 내용으로 요약한다. 계약: [HWP sidecar](../superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md).
 
 ---
 
@@ -14,8 +14,8 @@
 
 | 레인 | 누적 경로 | 키 | state / manifest | git | skip / 증분 | 볼트 |
 |------|-----------|-----|------------------|-----|-------------|------|
-| **B** 금감원 질의회신 | `data/fss-replies/{board}/{nttId}/` | `board`+`nttId` | 루트 `manifest.jsonl` | `item.md`·manifest 커밋. 첨부 HWP 등은 `data/fss-replies/.gitignore` | 완료 건 skipped | `export_fss_replies_raw.py` → `raw/fss-replies/…` (`item.md`만) |
-| **C** 회계기준원 질의회신 | `data/kasb-replies/{seq}/` | `seq` | `manifest.jsonl` | `item.md`·**첨부 커밋** | 있으면 재수집 안 함 | `export_kasb_replies_raw.py` → `raw/kasb-replies/{seq}.md` |
+| **B** 금감원 질의회신 | `data/fss-replies/{board}/{nttId}/` | `board`+`nttId` | 루트 `manifest.jsonl` | `item.md`·manifest 커밋. 첨부 HWP 바이너리·sidecar는 `data/fss-replies/.gitignore` | 완료 건 skipped | `export_fss_replies_raw.py` → `raw/fss-replies/…` (`{nttId}.md` + 폴더 내 `*.hwp.md`/`*.hwpx.md`) |
+| **C** 회계기준원 질의회신 | `data/kasb-replies/{seq}/` | `seq` | `manifest.jsonl` | `item.md`·첨부·sidecar 커밋 | 있으면 재수집 안 함 | `export_kasb_replies_raw.py` → `raw/kasb-replies/{seq}.md` + `{seq}/` 아래 HWP sidecar |
 | **D** 제재 안건·의사록 | `downloads/sanctions/{회차}/` | 회차 폴더명 | `_backfill-state.json`, `_failed-downloads.jsonl`, `_review-queue.jsonl`, `_review/` | `downloads/*` ignore. **예외:** `downloads/sanctions/README.md`만 추적 | 회차·연결 누적; 미공개→다음 루틴 1d′; 의사록·감리 첨부는 형식 전부 수신 | 전용 `export_*_raw` 없음. 사이트는 `docs/quality-updates/` |
 | **E** 회의록 | `downloads/kasb-meetings/…` | seq / 회 폴더 | `_state.json` (`done`/`failed`) | `downloads/` ignore (README carve-out 없음) | 끝난 seq 재수집 안 함 | 전용 export 없음. 실수집은 승인·`--live` 원칙 |
 

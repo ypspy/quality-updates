@@ -8,6 +8,8 @@ from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
 
+from hwp_sidecar import sidecar_path
+
 LINK_RE = re.compile(
     r"^\s*- \((\d{2}-\d{2}-\d{2})\) \[(.+?)\]\((https?://[^\)]+)\)\s*$"
 )
@@ -179,6 +181,20 @@ def _copy_item_files(
             _copy_bytes(
                 source.read_bytes(), sources_dir / source.name, today, copied, skipped, conflicts
             )
+            if kind in {"hwp", "hwpx"}:
+                side = sidecar_path(source)
+                if not side.is_file():
+                    waiting.append(side.name)
+                    missing = True
+                else:
+                    _copy_bytes(
+                        side.read_bytes(),
+                        sources_dir / side.name,
+                        today,
+                        copied,
+                        skipped,
+                        conflicts,
+                    )
             continue
         if kind == "clip":
             dest_name, data = _clip_bytes(clips, ref)

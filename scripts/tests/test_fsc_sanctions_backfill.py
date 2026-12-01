@@ -10,9 +10,23 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+import attach_sanction_minutes as asm
 from attach_sanction_minutes import decision_key
 
 ROOT = Path(__file__).resolve().parents[2]
+
+
+@pytest.fixture(autouse=True)
+def _stub_backfill_hwp_sidecar(monkeypatch):
+    from hwp_sidecar import sidecar_path
+
+    def fake_write(binary, **kwargs):
+        path = Path(binary)
+        out = sidecar_path(path)
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(asm, "write_hwp_sidecar", fake_write)
 
 
 def test_decision_key_covers_backfill_titles():

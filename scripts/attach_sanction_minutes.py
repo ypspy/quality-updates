@@ -13,6 +13,8 @@ from datetime import date, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+from hwp_sidecar import write_hwp_sidecar
+
 LINK_RE = re.compile(r"^- \((\d{2})-(\d{2})-(\d{2})\) \[(.+?)\]\((https?://[^\)]+)\)")
 _YEAR_QUOTES = "'\u2018\u2019"
 KEY_RE = re.compile(
@@ -60,6 +62,7 @@ HTTP_BACKOFF_CAP = 30.0
 HTTP_FORBIDDEN_RETRIES = 1
 HTTP_FORBIDDEN_DELAY = 1.0
 _PENDING_SUFFIXES = (".hwp", ".hwpx", ".xls", ".xlsx")
+_HWP_SUFFIXES = {".hwp", ".hwpx"}
 QUARTER_NAME_RE = re.compile(r"(\d{4}-\d{2}-\d{2})_to_(\d{4}-\d{2}-\d{2})\.md$")
 _BROWSER_UA = (
     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -1370,6 +1373,7 @@ def place_sanction_bundle(
         if dest.exists():
             continue
         dest.write_bytes(payload)
+        _write_hwp_sidecar_if_needed(dest)
         if written is not None:
             written.append(dest)
     return [folder]
@@ -1858,6 +1862,12 @@ def _http_download(url: str, dest: Path) -> None:
         raise FetchFailed(url, None, "not a PDF", 1)
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_bytes(content)
+    _write_hwp_sidecar_if_needed(dest)
+
+
+def _write_hwp_sidecar_if_needed(path: Path) -> None:
+    if path.suffix.lower() in _HWP_SUFFIXES:
+        write_hwp_sidecar(path)
 
 
 def _failure_row(
@@ -2292,6 +2302,7 @@ def run_backfill(
                             continue
                         dest.parent.mkdir(parents=True, exist_ok=True)
                         dest.write_bytes(payload)
+                        _write_hwp_sidecar_if_needed(dest)
                         wrote = True
                 if wrote:
                     ensure_sanctions_readme(downloads)

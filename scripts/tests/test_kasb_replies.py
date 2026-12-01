@@ -164,6 +164,34 @@ import zipfile
 import pytest
 
 
+@pytest.fixture(autouse=True)
+def _kasb_sidecar_for_short_fixtures(monkeypatch):
+    """Crawl tests use short HWPX stubs; pad sidecar output to meet min_chars."""
+
+    from hwp_sidecar import sidecar_path
+
+    def padded_write(binary, **kwargs):
+        path = Path(binary)
+        suffix = path.suffix.lower()
+        timeout = kwargs.get("timeout", 90)
+        if suffix == ".hwpx":
+            text = kasb_replies.fss_hwp_text.hwpx_to_text(path.read_bytes())
+        elif suffix == ".hwp":
+            text = kasb_replies.fss_hwp_text.html_to_markdown(
+                kasb_replies.fss_hwp_text.hwp_file_to_html(path, timeout)
+            )
+        else:
+            raise kasb_replies.fss_hwp_text.HwpConvertError(f"unsupported suffix: {suffix}")
+        cleaned = (text or "").strip()
+        if len(cleaned) < 80:
+            cleaned = cleaned + " " + ("x" * (80 - len(cleaned)))
+        out = sidecar_path(path)
+        out.write_text(cleaned + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(kasb_replies, "write_hwp_sidecar", padded_write)
+
+
 def _hello_pdf() -> bytes:
     return b"""%PDF-1.4
 1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj
@@ -553,6 +581,67 @@ def test_crawl_archive_saves_once_and_skips_complete(tmp_path):
     assert len(slept) == 7
 
 
+def _meta(text: str) -> dict:
+    return yaml.safe_load(text.split("---", 2)[1])
+
+
+def test_crawl_writes_hwp_sidecar_after_save(tmp_path, monkeypatch):
+    from hwp_sidecar import sidecar_path
+
+    def fake_write(binary, **kwargs):
+        path = Path(binary)
+        out = sidecar_path(path)
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(kasb_replies, "write_hwp_sidecar", fake_write)
+
+    def fetch_file(file_no, file_seq):
+        return _hwpx("본문")
+
+    result = kasb_replies.crawl_archive(
+        tmp_path,
+        fetch_list=lambda page: _one_item_page(),
+        fetch_detail=lambda seq, ctg_cd: DETAIL_HTML.replace("40689", seq),
+        fetch_file=fetch_file,
+        delay=0,
+        sleep=lambda seconds: None,
+    )
+    folder = tmp_path / "40689"
+    assert result["saved"] == 1
+    assert (folder / "261016_note.hwpx").is_file()
+    assert (folder / "261016_note.hwpx.md").is_file()
+    meta = _meta((folder / "item.md").read_text(encoding="utf-8"))
+    assert meta["extract_status"] == "ok"
+    assert meta["attachments"][0]["extract_status"] == "hwpx_parsed"
+
+
+def test_crawl_hwp_sidecar_failure_marks_failed(tmp_path, monkeypatch):
+    from crawler.fss_hwp_text import HwpConvertError
+
+    def fail_write(binary, **kwargs):
+        raise HwpConvertError("sidecar too short")
+
+    monkeypatch.setattr(kasb_replies, "write_hwp_sidecar", fail_write)
+
+    def fetch_file(file_no, file_seq):
+        return _hwpx("본문")
+
+    result = kasb_replies.crawl_archive(
+        tmp_path,
+        fetch_list=lambda page: _one_item_page(),
+        fetch_detail=lambda seq, ctg_cd: DETAIL_HTML.replace("40689", seq),
+        fetch_file=fetch_file,
+        delay=0,
+        sleep=lambda seconds: None,
+    )
+    folder = tmp_path / "40689"
+    assert result["saved"] == 1
+    meta = _meta((folder / "item.md").read_text(encoding="utf-8"))
+    assert meta["extract_status"] == "failed"
+    assert not (folder / "261016_note.hwpx.md").exists()
+
+
 def _one_item_page() -> str:
     return """
     <table><tbody>
@@ -743,11 +832,13 @@ def test_copy_archive_markdown_skips_existing(tmp_path):
     item.mkdir(parents=True)
     (item / "item.md").write_text("hello", encoding="utf-8")
     (item / "note.hwpx").write_bytes(b"bin")
+    (item / "note.hwpx.md").write_text("sidecar 본문\n", encoding="utf-8")
     dest = tmp_path / "raw"
     copied, skipped = kasb_replies.copy_archive_markdown(archive, dest)
     assert (copied, skipped) == (1, 0)
     assert (dest / "40689.md").read_text(encoding="utf-8") == "hello"
     assert not (dest / "note.hwpx").exists()
+    assert (dest / "40689" / "note.hwpx.md").read_text(encoding="utf-8") == "sidecar 본문\n"
     copied, skipped = kasb_replies.copy_archive_markdown(archive, dest)
     assert (copied, skipped) == (0, 1)
     assert (dest / "40689.md").read_text(encoding="utf-8") == "hello"
@@ -1008,13 +1099,19 @@ def test_extract_local_upgrades_partial_hwp_and_is_idempotent(tmp_path, monkeypa
     manifest.write_text(historical + "\n" + manifest.read_text(encoding="utf-8"), encoding="utf-8")
     calls = []
 
-    def fake(path, timeout=90):
-        calls.append(Path(path))
-        assert Path(path).is_file()
-        assert Path(path).suffix == ".hwp"
-        return _TABLE_HTML
+    def fake_write(binary, **kwargs):
+        from hwp_sidecar import sidecar_path
 
-    monkeypatch.setattr(kasb_replies.fss_hwp_text, "hwp_file_to_html", fake)
+        path = Path(binary)
+        calls.append(path)
+        assert path.suffix == ".hwp"
+        md = kasb_replies.fss_hwp_text.html_to_markdown(_TABLE_HTML)
+        if len(md.strip()) < 80:
+            md = md + ("x" * (80 - len(md.strip())))
+        sidecar_path(path).write_text(md + "\n", encoding="utf-8")
+        return sidecar_path(path)
+
+    monkeypatch.setattr(kasb_replies, "write_hwp_sidecar", fake_write)
 
     def network(*_args, **_kwargs):
         raise AssertionError("network")
@@ -1027,7 +1124,8 @@ def test_extract_local_upgrades_partial_hwp_and_is_idempotent(tmp_path, monkeypa
     code = crawl_kasb_replies.main(["--extract-local", "--archive", str(archive)])
     assert code == 0
     assert len(calls) == 1
-    assert not calls[0].exists()
+    assert calls[0].name == "note.hwp"
+    assert (mixed / "note.hwp.md").is_file()
     text = (mixed / "item.md").read_text(encoding="utf-8")
     meta = yaml.safe_load(text.split("---", 2)[1])
     assert meta["extract_status"] == "ok"
@@ -1052,7 +1150,7 @@ def test_extract_local_upgrades_partial_hwp_and_is_idempotent(tmp_path, monkeypa
     assert after == snapshot
 
 
-def test_extract_local_partial_fallback_is_byte_identical(tmp_path, monkeypatch):
+def test_extract_local_sidecar_failure_is_idempotent(tmp_path, monkeypatch):
     archive = tmp_path / "archive"
     directory = _saved_item(archive, "8", [("note.hwp", "잘린미리보기", "partial")])
     (directory / "note.hwp").write_bytes(_ole_with_prvtext("회신결론"))
@@ -1070,8 +1168,8 @@ def test_extract_local_partial_fallback_is_byte_identical(tmp_path, monkeypatch)
     assert calls["n"] == 2
     assert twice == once
     text = (directory / "item.md").read_text(encoding="utf-8")
-    assert yaml.safe_load(text.split("---", 2)[1])["extract_status"] == "partial"
-    assert "회신결론" in text
+    assert yaml.safe_load(text.split("---", 2)[1])["extract_status"] == "failed"
+    assert "failed:" in text
     assert "/tmp/" not in text
     assert "kasb-hwp-" not in text
 

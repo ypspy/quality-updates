@@ -1,13 +1,32 @@
 # -*- coding: utf-8 -*-
 import os
 import sys
+from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
 import editor.config as editor_config
 import editor.page_attachments as page_attachments
 import editor.source_fetch as source_fetch
-from editor.page_attachments import DiscoveredAttachment, prefer_pdf_over_hwp
+from editor.page_attachments import (
+    DiscoveredAttachment,
+    SavedAttachment,
+    _drop_saved_hwp_matching_pdf,
+    prefer_pdf_over_hwp,
+)
+
+
+@pytest.fixture(autouse=True)
+def stub_hwp_sidecar(monkeypatch):
+    def fake_write(binary, **kwargs):
+        path = Path(binary)
+        out = Path(str(path) + ".md")
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr("editor.page_attachments.write_hwp_sidecar", fake_write)
 
 
 def _item(name: str, title: str | None = None, url: str | None = None) -> DiscoveredAttachment:
@@ -17,6 +36,22 @@ def _item(name: str, title: str | None = None, url: str | None = None) -> Discov
         filename_hint=name,
         title=title if title is not None else name,
     )
+
+
+def test_drop_saved_hwp_matching_pdf_never_unlinks(tmp_path):
+    hwp = tmp_path / "notice.hwp"
+    pdf = tmp_path / "notice.pdf"
+    hwp.write_bytes(b"HWP")
+    pdf.write_bytes(b"%PDF")
+    saved = [
+        SavedAttachment(source_type="pdf", ref="downloads/notice.pdf", name="notice.pdf", path=pdf),
+        SavedAttachment(source_type="hwp", ref="downloads/notice.hwp", name="notice.hwp", path=hwp),
+    ]
+    kept, dropped = _drop_saved_hwp_matching_pdf(saved)
+    assert len(kept) == 2
+    assert dropped == ["notice.hwp"]
+    assert hwp.is_file()
+    assert pdf.is_file()
 
 
 def test_prefer_pdf_over_hwp_keeps_every_attachment():
@@ -69,6 +104,8 @@ def test_fetch_downloads_matching_hwp_and_pdf(monkeypatch, tmp_path):
     assert (folder / "notice.pdf").is_file()
     assert (folder / "notice.hwp").is_file()
     assert (folder / "extra.hwpx").is_file()
+    assert (folder / "notice.hwp.md").is_file()
+    assert (folder / "extra.hwpx.md").is_file()
 
 
 def test_content_disposition_keeps_hwp_with_matching_pdf(monkeypatch, tmp_path):
@@ -127,3 +164,29 @@ def test_download_page_attachments_route(monkeypatch, tmp_path):
     assert data["skipped_hwp"] == []
     assert (tmp_path / "downloads" / "a.pdf").is_file()
     assert (tmp_path / "downloads" / "a.hwp").is_file()
+
+
+def test_hml_saved_without_hwp_sidecar(monkeypatch, tmp_path):
+    sidecar_calls = []
+
+    def track_write(binary, **kwargs):
+        sidecar_calls.append(binary)
+        raise AssertionError("write_hwp_sidecar must not run for .hml")
+
+    monkeypatch.setattr("editor.page_attachments.write_hwp_sidecar", track_write)
+    root = tmp_path
+    folder = root / "downloads"
+    saved = page_attachments._save_download(
+        "https://example.com/doc.hml",
+        b"HML-BYTES",
+        "application/octet-stream",
+        'attachment; filename="doc.hml"',
+        root=root,
+        folder=folder,
+        filename_hint="doc.hml",
+    )
+    assert saved.source_type == "hwp"
+    assert saved.name == "doc.hml"
+    assert sidecar_calls == []
+    assert (folder / "doc.hml").is_file()
+    assert not (folder / "doc.hml.md").exists()
