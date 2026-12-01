@@ -832,11 +832,13 @@ def test_copy_archive_markdown_skips_existing(tmp_path):
     item.mkdir(parents=True)
     (item / "item.md").write_text("hello", encoding="utf-8")
     (item / "note.hwpx").write_bytes(b"bin")
+    (item / "note.hwpx.md").write_text("sidecar 본문\n", encoding="utf-8")
     dest = tmp_path / "raw"
     copied, skipped = kasb_replies.copy_archive_markdown(archive, dest)
     assert (copied, skipped) == (1, 0)
     assert (dest / "40689.md").read_text(encoding="utf-8") == "hello"
     assert not (dest / "note.hwpx").exists()
+    assert (dest / "40689" / "note.hwpx.md").read_text(encoding="utf-8") == "sidecar 본문\n"
     copied, skipped = kasb_replies.copy_archive_markdown(archive, dest)
     assert (copied, skipped) == (0, 1)
     assert (dest / "40689.md").read_text(encoding="utf-8") == "hello"

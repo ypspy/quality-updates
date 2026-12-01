@@ -894,6 +894,18 @@ def _validated_rev(sibling_rev: str) -> str:
     return sibling_rev
 
 
+def _copy_item_sidecars(source_dir: Path, dest_dir: Path, seq: str) -> None:
+    """Copy ``*.hwp.md`` / ``*.hwpx.md`` into ``dest_dir/{seq}/`` beside flat ``{seq}.md``."""
+    dest_item_dir = dest_dir / seq
+    for path in sorted(source_dir.glob("*.md")):
+        stem = path.name
+        if stem == "item.md":
+            continue
+        if not (stem.endswith(".hwp.md") or stem.endswith(".hwpx.md")):
+            continue
+        _count_write(dest_item_dir / stem, path.read_bytes())
+
+
 def copy_archive_markdown(
     archive: Path,
     dest: Path,
@@ -912,6 +924,7 @@ def copy_archive_markdown(
                 skipped += 1
                 continue
             target.write_bytes(item.read_bytes())
+            _copy_item_sidecars(item.parent, dest, item.parent.name)
             copied += 1
         return copied, skipped
     rev = _validated_rev(sibling_rev)
