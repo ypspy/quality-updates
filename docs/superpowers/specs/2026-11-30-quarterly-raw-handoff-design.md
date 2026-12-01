@@ -57,14 +57,15 @@
 
 ## dest 계약 (D4)
 
+**안정축:** Drive `quality-updates-raw/{YYYY-QN}/` 정본 + 파일시스템 dest. 해석: `scripts/raw_dest.py` (`--dest` > `QU_RAW_DEST`/`{YYYY-QN}` > 레거시 랩탑 `raw`).
+
 | 환경 | dest 예 | 누가 |
 |------|---------|------|
-| **정본 (우선)** | Google Drive `quality-updates-raw/{YYYY-QN}/` | Cloud Agent / 사람 (Drive MCP 또는 동기화 미러) |
-| 랩탑 | `C:\dev\obsidian-vault\raw` 또는 Drive 미러 | 사람 / 로컬 Agent |
-| 봇 박스 | `/workspace/vault/raw` 또는 Drive 미러 | 공유 clone (Kale 등) |
-| Cloud Agent | `--dest` 로컬 검증 후 Drive `quality-updates-raw/` 업로드; `wiki/` 금지 | QU 검증 + 클라우드 스테이징 |
+| **정본** | Google Drive `quality-updates-raw/{YYYY-QN}/` | 운영자 |
+| 랩탑 / 봇 | `QU_RAW_DEST` = Drive sync·미러 루트 | 사람 / Agent |
+| Cloud (sync 없음) | `--dest` 검증 후 Drive zip/MANIFEST 스테이징; `wiki/` 금지 | QU Agent |
 
-`--dest`로 덮을 수 있다. 스크립트 기본값은 당분간 랩탑 경로(철자 수정)를 유지하고, **운영 정본 dest는 Drive**다. 살아 있는 표: [intake-archive §4.1](../../project/intake-archive.md). 프롬프트: [raw-cloud-handoff-prompt.md](../../project/raw-cloud-handoff-prompt.md).
+살아 있는 표: [intake-archive §4.1](../../project/intake-archive.md). 프롬프트: [raw-cloud-handoff-prompt.md](../../project/raw-cloud-handoff-prompt.md).
 
 ---
 
@@ -107,5 +108,5 @@ PR 본문에 dry-run 로그·변경 범위·비밀값 없음. CI: pytest / valid
 
 | 날짜 | 변경 |
 |------|------|
-| 2026-12-01 | dest: Google Drive `quality-updates-raw/` 정본; Cloud 검증 dest + Drive 업로드. D2 sidecar 필수 ([HWP sidecar](2026-12-01-hwp-markdown-sidecar-design.md) M2). |
+| 2026-12-01 | dest 안정축: `QU_RAW_DEST`/`{YYYY-QN}` + Drive 정본; D2 sidecar 필수 ([HWP sidecar](2026-12-01-hwp-markdown-sidecar-design.md) M2). |
 | 2026-11-30 | 초판. 안 1 DoD(D1–D6). #210 전제. 변환/Whale/봇 Non-goal. |
