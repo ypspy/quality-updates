@@ -5,7 +5,7 @@ KASB 질의회신 아카이브와 같은 저장 방식이다. 그 모듈을 impo
 다운로드 주소와 쿼리 이름은 운영자가 저장한 상세 HTML의 fileDown.do 링크를 따른다.
 목록 관련기준서가 비어 있으면 상세 페이지 값을 쓰고, 둘 다 없으면 제목·첨부명·상세 안내에서 추론한다.
 맨몸 폴백만 있는 항목은 추출된 첨부 본문의 구체 인용으로 바꿀 수 있다.
-HWP/HWPX는 수집 시 로컬로 추출한다. 실패분은 extract_local이 오프라인으로 다시 뽑는다.
+HWP/HWPX는 저장 직후 sidecar(.hwp.md)를 쓴다. 실패는 failed. extract_local도 동일.
 """
 from __future__ import annotations
 
@@ -23,6 +23,8 @@ from urllib.parse import parse_qs, urlparse
 import requests
 import yaml
 from bs4 import BeautifulSoup
+
+from hwp_sidecar import sidecar_path, write_hwp_sidecar
 
 from . import fss_hwp_text
 
@@ -438,12 +440,41 @@ def _nonempty(text: str) -> tuple[str, str]:
     return (cleaned, "ok" if cleaned else "empty")
 
 
+_HWP_STATUS = {".hwp": "hwp_parsed", ".hwpx": "hwpx_parsed"}
+
+
 def _extract_pdf(data: bytes) -> tuple[str, str]:
     from pypdf import PdfReader
 
     reader = PdfReader(io.BytesIO(data))
     parts = [(page.extract_text() or "") for page in reader.pages]
     return _nonempty("\n\n".join(parts))
+
+
+def _extract_hwp_path(path: Path, *, timeout: float = 90) -> tuple[str, str]:
+    suffix = path.suffix.lower()
+    if suffix not in _HWP_STATUS:
+        return ("unsupported", "failed")
+    try:
+        write_hwp_sidecar(path, timeout=timeout)
+        text = sidecar_path(path).read_text(encoding="utf-8").strip()
+        return (text, _HWP_STATUS[suffix])
+    except HwpConvertError as exc:
+        return (_short_error_message(exc), "failed")
+    except Exception as exc:
+        return (_short_error_message(exc), "failed")
+
+
+def extract_saved_path(path: Path, *, timeout: float = 90) -> tuple[str, str]:
+    suffix = path.suffix.lower()
+    if suffix == ".pdf":
+        try:
+            return _extract_pdf(path.read_bytes())
+        except Exception as exc:
+            return (str(exc), "failed")
+    if suffix in _HWP_STATUS:
+        return _extract_hwp_path(path, timeout=timeout)
+    return ("unsupported", "failed")
 
 
 def extract_saved(filename: str, data: bytes) -> tuple[str, str]:
@@ -453,30 +484,30 @@ def extract_saved(filename: str, data: bytes) -> tuple[str, str]:
             return _extract_pdf(data)
         except Exception as exc:
             return (str(exc), "failed")
-    if suffix == ".hwpx":
-        try:
-            text = hwpx_to_text(data)
-        except Exception as exc:
-            return (_short_error_message(exc), "pending_extract")
-        cleaned = str(text).strip()
-        return (cleaned, "hwpx_parsed") if cleaned else ("", "pending_extract")
-    if suffix == ".hwp":
+    if suffix in _HWP_STATUS:
         tmp_path: Path | None = None
+        sidecar: Path | None = None
         try:
-            with tempfile.NamedTemporaryFile(prefix="fss-hwp-", suffix=".hwp", delete=False) as handle:
+            with tempfile.NamedTemporaryFile(prefix="fss-hwp-", suffix=suffix, delete=False) as handle:
                 handle.write(data)
                 tmp_path = Path(handle.name)
-            text = html_to_markdown(hwp_file_to_html(tmp_path))
+            text, status = _extract_hwp_path(tmp_path, timeout=90)
+            if status in _HWP_STATUS and tmp_path is not None:
+                sidecar = sidecar_path(tmp_path)
+            return (text, status)
         except Exception as exc:
-            return (_short_error_message(exc), "pending_extract")
+            return (_short_error_message(exc), "failed")
         finally:
+            if sidecar is not None:
+                try:
+                    sidecar.unlink(missing_ok=True)
+                except OSError:
+                    pass
             if tmp_path is not None:
                 try:
                     tmp_path.unlink(missing_ok=True)
                 except OSError:
                     pass
-        cleaned = str(text).strip()
-        return (cleaned, "hwp_parsed") if cleaned else ("", "pending_extract")
     return ("unsupported", "failed")
 
 
@@ -957,8 +988,10 @@ def crawl_archive(
                         path = directory / filename
                         if payload is not None:
                             path.write_bytes(payload)
-                        data = path.read_bytes() if path.is_file() else b""
-                        text, status = extract_saved(filename, data)
+                        if path.is_file():
+                            text, status = extract_saved_path(path)
+                        else:
+                            text, status = ("missing", "failed")
                         sections.append((ref, filename, text, status))
                     item = compose_item(row, detail, sections, moment())
                     (directory / "item.md").write_text(item, encoding="utf-8")
@@ -1043,9 +1076,6 @@ def http_fetch_file(session, menu_no: str, atch_file_id: str, file_sn: str) -> b
     return response.content
 
 
-_HWP_STATUS = {".hwp": "hwp_parsed", ".hwpx": "hwpx_parsed"}
-
-
 def _replace_attachment_section(body: str, filename: str, payload: str) -> str:
     marker = f"## 첨부: {filename}"
     start = body.find(marker)
@@ -1090,6 +1120,11 @@ def _short_error_message(exc: BaseException | str) -> str:
 
 def _pending_error(exc: BaseException | str) -> str:
     return f"pending_extract\n추출 대기\n오류: {_short_error_message(exc)}"
+
+
+def _failed_attachment(exc: BaseException | str) -> str:
+    msg = _short_error_message(exc)
+    return f"failed: {msg}" if msg else "failed: failed"
 
 
 _PENDING_EXTRACT = frozenset({"pending_extract", "pending_whale"})
@@ -1168,16 +1203,32 @@ def _sync_manifest_extract_status(archive: Path, statuses: dict[tuple[str, str],
 
 
 def extract_local(archive: Path, *, timeout: float = 90, hwp_to_html=None) -> dict:
-    """pending_extract(및 구 pending_whale) HWP/HWPX만 로컬 파일에서 추출한다. 네트워크를 쓰지 않는다.
+    """pending_extract(및 구 pending_whale) HWP/HWPX만 로컬 파일에서 sidecar로 추출한다.
 
-    성공한 .hwp 는 hwp_parsed, .hwpx 는 hwpx_parsed 다. 항목은 첨부가 모두
-    파싱되면 ok 다. 실패·시간 초과·파일 없음은 pending_extract 를 유지한다.
-    원본 첨부는 지우거나 옮기지 않는다. 이미 파싱한 본문은 다시 쓰지 않는다.
+    성공 시 sidecar를 쓰고 .hwp 는 hwp_parsed, .hwpx 는 hwpx_parsed. 변환 실패는 failed.
+    파일 없음만 pending_extract 를 유지한다. 원본 첨부는 지우거나 옮기지 않는다.
     """
     counts = {"parsed": 0, "failed": 0, "missing": 0, "skipped": 0}
     if not archive.is_dir():
         return counts
-    convert = hwp_to_html or hwp_file_to_html
+    if hwp_to_html is not None:
+
+        def _legacy_write(binary: Path, **kwargs):
+            suffix = binary.suffix.lower()
+            if suffix == ".hwpx":
+                text = hwpx_to_text(binary.read_bytes())
+            else:
+                text = html_to_markdown(hwp_to_html(binary, kwargs.get("timeout", timeout)))
+            cleaned = (text or "").strip()
+            if not cleaned:
+                raise HwpConvertError(f"empty sidecar: {binary.name}")
+            out = sidecar_path(binary)
+            out.write_text(cleaned + "\n", encoding="utf-8")
+            return out
+
+        write_sidecar = _legacy_write
+    else:
+        write_sidecar = write_hwp_sidecar
     items = sorted(path for path in archive.glob("*/*/item.md") if path.is_file())
     statuses: dict[tuple[str, str], str] = {}
     for path in items:
@@ -1206,23 +1257,21 @@ def extract_local(archive: Path, *, timeout: float = 90, hwp_to_html=None) -> di
                 new_statuses.append("pending_extract")
                 continue
             try:
-                if suffix == ".hwpx":
-                    extracted = hwpx_to_text(file_path.read_bytes())
-                else:
-                    extracted = html_to_markdown(convert(file_path, timeout))
+                write_sidecar(file_path, timeout=timeout)
+                extracted = sidecar_path(file_path).read_text(encoding="utf-8").strip()
             except (subprocess.TimeoutExpired, HwpConvertError, OSError) as exc:
                 counts["failed"] += 1
-                body = _replace_attachment_section(body, name, _pending_error(exc))
-                new_statuses.append("pending_extract")
+                body = _replace_attachment_section(body, name, _failed_attachment(exc))
+                new_statuses.append("failed")
                 changed = True
                 continue
-            if not str(extracted).strip():
+            if not extracted:
                 counts["failed"] += 1
-                body = _replace_attachment_section(body, name, _pending_error("empty"))
-                new_statuses.append("pending_extract")
+                body = _replace_attachment_section(body, name, _failed_attachment("empty"))
+                new_statuses.append("failed")
                 changed = True
                 continue
-            body = _replace_attachment_section(body, name, str(extracted).strip())
+            body = _replace_attachment_section(body, name, extracted)
             new_statuses.append(_HWP_STATUS[suffix])
             counts["parsed"] += 1
             changed = True
@@ -1258,6 +1307,18 @@ def _count_write(target: Path, payload: bytes) -> str:
     existed = target.is_file()
     target.write_bytes(payload)
     return "updated" if existed else "copied"
+
+
+def _copy_item_sidecars(source_dir: Path, dest_board_dir: Path, ntt_id: str) -> None:
+    """Copy ``*.hwp.md`` / ``*.hwpx.md`` next to exported ``{ntt_id}.md``."""
+    dest_dir = dest_board_dir / ntt_id
+    for path in sorted(source_dir.glob("*.md")):
+        stem = path.name
+        if stem == "item.md":
+            continue
+        if not (stem.endswith(".hwp.md") or stem.endswith(".hwpx.md")):
+            continue
+        _count_write(dest_dir / stem, path.read_bytes())
 
 
 def copy_archive_markdown(
@@ -1304,10 +1365,12 @@ def copy_archive_markdown(
         target = target_dir / f"{ntt_id}.md"
         if not target.exists():
             target.write_bytes(item.read_bytes())
+            _copy_item_sidecars(item.parent, target_dir, ntt_id)
             copied += 1
             continue
         if update_pending and _pending_target_needs_source(item, target):
             target.write_bytes(item.read_bytes())
+            _copy_item_sidecars(item.parent, target_dir, ntt_id)
             updated += 1
             continue
         skipped += 1

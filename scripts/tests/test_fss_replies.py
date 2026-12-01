@@ -126,8 +126,8 @@ def test_extract_pdf_and_leave_hangul_pending():
     assert "Hello Reply" in text
     text, status = fss_replies.extract_saved("empty.pdf", EMPTY_PDF)
     assert status == "empty"
-    assert fss_replies.extract_saved("note.hwp", b"RAW-HWP")[1] == "pending_extract"
-    assert fss_replies.extract_saved("note.hwpx", b"RAW-HWPX")[1] == "pending_extract"
+    assert fss_replies.extract_saved("note.hwp", b"RAW-HWP")[1] == "failed"
+    assert fss_replies.extract_saved("note.hwpx", b"RAW-HWPX")[1] == "failed"
 
 
 def _list_table(rows_html: str) -> str:
@@ -261,6 +261,73 @@ def test_pdf_and_hwp_keeps_both(tmp_path):
     assert calls["file"] == [("200442", "PDF1", "1"), ("200442", "HWP1", "2")]
 
 
+def test_crawl_writes_hwp_sidecar_after_save(tmp_path, monkeypatch):
+    from hwp_sidecar import sidecar_path
+
+    def fake_write(binary, **kwargs):
+        path = Path(binary)
+        out = sidecar_path(path)
+        out.write_text("x" * 80 + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr("crawler.fss_replies.write_hwp_sidecar", fake_write)
+    row = _item_row(
+        "20",
+        "B0000132",
+        "200442",
+        "sidecar 성공",
+        _file_link("note.hwp", "HWP1", "1"),
+    )
+    detail = _detail(
+        "sidecar 성공",
+        "(없음)",
+        "<li>" + _file_link("note.hwp", "HWP1", "1") + "</li>",
+    )
+    result, _calls = _crawl(
+        tmp_path,
+        {("B0000132", 1): _list_table(row)},
+        {("B0000132", "20"): detail},
+        {("HWP1", "1"): b"RAW-HWP"},
+    )
+    folder = tmp_path / "B0000132" / "20"
+    assert result["saved"] == 1
+    assert (folder / "note.hwp.md").is_file()
+    meta = _meta((folder / "item.md").read_text(encoding="utf-8"))
+    assert meta["extract_status"] == "ok"
+    assert meta["attachments"][0]["extract_status"] == "hwp_parsed"
+
+
+def test_crawl_hwp_sidecar_failure_marks_failed(tmp_path, monkeypatch):
+    from crawler.fss_hwp_text import HwpConvertError
+
+    def fail_write(binary, **kwargs):
+        raise HwpConvertError("sidecar too short")
+
+    monkeypatch.setattr("crawler.fss_replies.write_hwp_sidecar", fail_write)
+    row = _item_row(
+        "21",
+        "B0000132",
+        "200442",
+        "sidecar 실패",
+        _file_link("note.hwp", "HWP1", "1"),
+    )
+    detail = _detail(
+        "sidecar 실패",
+        "(없음)",
+        "<li>" + _file_link("note.hwp", "HWP1", "1") + "</li>",
+    )
+    result, _calls = _crawl(
+        tmp_path,
+        {("B0000132", 1): _list_table(row)},
+        {("B0000132", "21"): detail},
+        {("HWP1", "1"): b"RAW-HWP"},
+    )
+    assert result["saved"] == 1
+    meta = _meta((tmp_path / "B0000132" / "21" / "item.md").read_text(encoding="utf-8"))
+    assert meta["extract_status"] == "failed"
+    assert not (tmp_path / "B0000132" / "21" / "note.hwp.md").exists()
+
+
 def test_hwp_only_keeps_bytes_and_marks_extract(tmp_path):
     row = _item_row(
         "189689",
@@ -285,11 +352,10 @@ def test_hwp_only_keeps_bytes_and_marks_extract(tmp_path):
     assert (folder / "note.hwp").read_bytes() == b"RAW-HWP"
     text = (folder / "item.md").read_text(encoding="utf-8")
     meta = _meta(text)
-    assert meta["extract_status"] == "pending_extract"
-    assert meta["attachments"][0]["extract_status"] == "pending_extract"
+    assert meta["extract_status"] == "failed"
+    assert meta["attachments"][0]["extract_status"] == "failed"
     body = text.split("---", 2)[2]
-    assert "pending_extract" in body
-    assert "추출 대기" in body
+    assert "failed:" in body
     assert "Whale" not in body
     assert calls["file"] == [("200442", "HWP1", "1")]
     again, calls_again = _crawl(
@@ -488,12 +554,14 @@ def test_copy_archive_markdown_skips_existing_and_skips_attachments(tmp_path):
     folder.mkdir(parents=True)
     (folder / "item.md").write_text("원문\n", encoding="utf-8")
     (folder / "note.hwp").write_bytes(b"bin")
+    (folder / "note.hwp.md").write_text("sidecar 본문\n", encoding="utf-8")
     dest = tmp_path / "raw"
     copied, updated, skipped = fss_replies.copy_archive_markdown(archive, dest)
     assert (copied, updated, skipped) == (1, 0, 0)
     target = dest / "B0000132" / "189689.md"
     assert target.read_text(encoding="utf-8") == "원문\n"
     assert not (dest / "B0000132" / "note.hwp").exists()
+    assert (dest / "B0000132" / "189689" / "note.hwp.md").read_text(encoding="utf-8") == "sidecar 본문\n"
     (folder / "item.md").write_text("바뀐 원문\n", encoding="utf-8")
     copied, updated, skipped = fss_replies.copy_archive_markdown(archive, dest)
     assert (copied, updated, skipped) == (0, 0, 1)
@@ -581,7 +649,7 @@ def test_real_list_stops_after_empty_page(tmp_path):
     )
     assert seen_pages == [1, 2]
     assert result["saved"] == 10
-    assert all(record_status == "pending_extract" for record_status in (
+    assert all(record_status == "failed" for record_status in (
         _meta((tmp_path / "B0000132" / ntt / "item.md").read_text(encoding="utf-8"))["extract_status"]
         for ntt in [path.name for path in (tmp_path / "B0000132").iterdir()]
     ))
@@ -1174,7 +1242,7 @@ def test_extract_local_hwp_success_updates_section_and_manifest(tmp_path):
     assert "pending_extract" not in text.split("---", 2)[2]
     assert "color" not in text.split("## 첨부:", 1)[1].lower()
     assert (folder / "note.hwp").read_bytes() == b"RAW-HWP"
-    assert sorted(path.name for path in folder.iterdir()) == ["item.md", "note.hwp"]
+    assert sorted(path.name for path in folder.iterdir()) == ["item.md", "note.hwp", "note.hwp.md"]
     lines = (tmp_path / "manifest.jsonl").read_text(encoding="utf-8").splitlines()
     assert len(lines) == 1
     record = json.loads(lines[0])
@@ -1236,13 +1304,12 @@ def test_extract_local_timeout_and_failure_keep_parsed_sibling(tmp_path):
     assert result["parsed"] == 0
     text = (folder / "item.md").read_text(encoding="utf-8")
     meta = _meta(text)
-    assert meta["extract_status"] == "pending_extract"
+    assert meta["extract_status"] == "failed"
     by_name = {item["name"]: item["extract_status"] for item in meta["attachments"]}
-    assert by_name == {"done.hwp": "hwp_parsed", "slow.hwp": "pending_extract"}
+    assert by_name == {"done.hwp": "hwp_parsed", "slow.hwp": "failed"}
     assert "이미 있는 본문" in text
     slow = text.split("## 첨부: slow.hwp", 1)[1]
-    assert "오류:" in slow
-    assert "pending_extract" in slow
+    assert "failed:" in slow
     assert (folder / "done.hwp").read_bytes() == b"DONE"
     assert (folder / "slow.hwp").read_bytes() == b"SLOW"
 
@@ -1262,8 +1329,8 @@ def test_extract_local_timeout_and_failure_keep_parsed_sibling(tmp_path):
     failed = fss_replies.extract_local(tmp_path, hwp_to_html=fail)
     assert failed["failed"] >= 1
     bad_text = (broken / "item.md").read_text(encoding="utf-8")
-    assert _meta(bad_text)["extract_status"] == "pending_extract"
-    assert "오류:" in bad_text.split("## 첨부: bad.hwp", 1)[1]
+    assert _meta(bad_text)["extract_status"] == "failed"
+    assert "failed:" in bad_text.split("## 첨부: bad.hwp", 1)[1]
     assert "이미 있는 본문" in (folder / "item.md").read_text(encoding="utf-8")
 
 
@@ -1333,9 +1400,9 @@ def test_extract_local_empty_html_stays_pending(tmp_path):
     assert result["parsed"] == 0
     assert result["failed"] == 1
     text = (folder / "item.md").read_text(encoding="utf-8")
-    assert _meta(text)["extract_status"] == "pending_extract"
-    assert _meta(text)["attachments"][0]["extract_status"] == "pending_extract"
-    assert "오류:" in text
+    assert _meta(text)["extract_status"] == "failed"
+    assert _meta(text)["attachments"][0]["extract_status"] == "failed"
+    assert "failed:" in text
 
 
 def test_body_citation_replaces_bare_fallback_but_not_list_values(tmp_path):
@@ -1625,14 +1692,14 @@ def test_extract_failure_message_is_stable_and_omits_temp_paths(tmp_path):
     once = (folder / "item.md").read_bytes()
     second = fss_replies.extract_local(tmp_path, hwp_to_html=fail)
     assert first["failed"] == 1
-    assert second["failed"] == 1
-    assert calls["n"] == 2
+    assert second["failed"] == 0
+    assert calls["n"] == 1
     assert (folder / "item.md").read_bytes() == once
     text = once.decode("utf-8")
     assert "/tmp/tmp" not in text
     assert "Traceback" not in text
     assert "XMLSyntaxError: invalid character in attribute value, line 2, column 233548" in text
-    assert _meta(text)["extract_status"] == "pending_extract"
+    assert _meta(text)["extract_status"] == "failed"
     assert (folder / "bad.hwp").read_bytes() == b"BAD"
 
 
