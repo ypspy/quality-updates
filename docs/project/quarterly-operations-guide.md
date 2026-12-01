@@ -53,16 +53,16 @@
 | 1d | 제재 안건·의사록 (공개분) | D | Agent | 당일까지 공개된 금융위·증선위 안건·의결서·의사록 입수·연결 (`downloads/sanctions`, `attach_sanction_minutes` 등). **미공개 의사록은 당일 강제하지 않음** | 회차 폴더·분기 md 반영 |
 | 1d′ | 직전 분기 D 미공개분 보완 | D | Agent | **이번 루틴에서** 직전 분기 문서의 미공개였던 의사록·안건을 재조회해 보완 | 직전 분기 md/첨부 갱신 |
 | 1e | 회의록 (공개분) | E | Agent | 당일까지 공개된 회계기준위·자문위 등 회의록 입수 (`kasb_meetings` 등). 상세는 [kasb-meetings-collector.md](kasb-meetings-collector.md) | 수집물·draft PR |
-| 2 | 큐레이션·첨부 | A | Agent | 스킵·출처. 요약 대상은 `fetch_attachments.py`(또는 편집기)로 **페이지 첨부 전부** 수신·source 마커 | 마커·downloads |
-| 3 | 요약 | A | Agent | `quality-updates-writer` SUMMARIZE: 첨부 **완독** 후 요약 (당일 반영된 D·E 공개분 포함) | note 블록 |
+| 2 | 큐레이션·첨부 | A | Agent | 스킵·출처. 요약 대상은 `fetch_attachments.py`(또는 편집기)로 **페이지 첨부 전부** 수신·source 마커. `.hwp`/`.hwpx`는 저장 직후 **마크다운 sidecar**(`{원본}.md`)까지 쓴다 — 변환 실패(exit ≠ 0)면 **루틴 중단** | 마커·downloads·`*.hwp.md` |
+| 3 | 요약 | A | Agent | `quality-updates-writer` SUMMARIZE: 첨부 **완독** 후 요약. `hwp`/`hwpx` 마커는 sidecar 본문으로 완독 (당일 반영된 D·E 공개분 포함) | note 블록 |
 | 4 | nav/index | A | Agent | 갱신일 이후 초안, 자동 머지 없음 | draft PR에 포함 |
 | 5 | 배포 전처리 | A | Agent | `prepare_deploy`, `export_corpus --strict`, 게이트 | CI + corpus · **draft PR** |
-| 5a | 볼트 raw 핸드오프 | A | Agent | `export_quarterly_raw.py <분기.md>` (dest 계약: [intake-archive §4.1](intake-archive.md)). source 마커 첨부 **전부** 복사. `waiting`/`conflict`면 exit ≠ 0 → 루틴 중단 | stdout `copied`/`skipped`/`waiting`/`conflict` |
+| 5a | 볼트 raw 핸드오프 | A | Agent | `export_quarterly_raw.py <분기.md>` (dest 계약: [intake-archive §4.1](intake-archive.md)). source 마커 첨부 **전부** 복사. `hwp`/`hwpx`는 바이너리 + `{원본}.md` sidecar **둘 다** 필수. `waiting`/`conflict`면 exit ≠ 0 → 루틴 중단 | stdout `copied`/`skipped`/`waiting`/`conflict` |
 | 5b | 머지·배포 | — | 전문가 | **최종 배포 전 PR 머지 결정만** | Render |
 
 루틴 표 밖(한 줄·링크만): B0000291 **주간**.
 
-**첨부 완성 요건 (레인 A–E):** 모든 첨부 수신 → 끝까지 읽기 → 요약. 일부만 받거나 일부만 읽고 요약하지 않는다.
+**첨부 완성 요건 (레인 A–E):** 모든 첨부 수신 → 끝까지 읽기 → 요약. `.hwp`/`.hwpx`는 수신 직후 `fss_hwp_text` 기반 sidecar(`…/name.hwp.md` 등)가 있어야 하며, sidecar 생성 실패(exit ≠ 0)면 요약·export로 넘기지 않는다. 완독은 sidecar 본문(마커 경로 + `.md`). 일부만 받거나 일부만 읽고 요약하지 않는다. 계약: [HWP 마크다운 sidecar](../superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md).
 
 ### 3.2 D·E 타이밍
 
@@ -78,10 +78,10 @@
 
 | 레인 | 누적 위치 | git | skip/증분 |
 |------|-----------|-----|-----------|
-| B | `data/fss-replies/{board}/{nttId}/` + `manifest.jsonl` | `item.md`·manifest만. 첨부 HWP 등은 ignore | 완료 건 skipped |
-| C | `data/kasb-replies/{seq}/` | item·첨부 커밋 | 있으면 재수집 안 함 |
-| D | `downloads/sanctions/{회차}/` | `downloads/` ignore. 사이트는 `docs/quality-updates/` | 회차 폴더·연결 상태 누적; 첨부 전부 수신; 미공개→다음 분기 보완 |
-| E | `downloads/kasb-meetings/…` + `_state.json` | `downloads/` ignore | 끝난 seq 재수집 안 함 |
+| B | `data/fss-replies/{board}/{nttId}/` + `manifest.jsonl` | `item.md`·manifest만. 첨부 HWP 바이너리·sidecar는 ignore | 완료 건 skipped. HWP/HWPX 저장 직후 sidecar 필수(실패 시 failed) |
+| C | `data/kasb-replies/{seq}/` | item·첨부 커밋(hwp/hwpx 바이너리·sidecar) | 있으면 재수집 안 함. HWP/HWPX 저장 직후 sidecar 필수 |
+| D | `downloads/sanctions/{회차}/` | `downloads/` ignore. 사이트는 `docs/quality-updates/` | 회차 폴더·연결 상태 누적; 첨부 전부 수신·sidecar; 미공개→다음 분기 보완 |
+| E | `downloads/kasb-meetings/…` + `_state.json` | `downloads/` ignore | 끝난 seq 재수집 안 함. HWP/HWPX 저장 직후 sidecar 필수 |
 
 공개 노출은 아카이브 전체가 아니라 분기 md·corpus 쪽이다. 볼트 `export_*_raw`는 복사본이다.
 
@@ -126,7 +126,8 @@ python scripts/crawl.py --year YYYY --quarter N
 python scripts/editor.py
 # 또는 제안만: python scripts/auto_curate.py …
 python scripts/fetch_attachments.py docs/quality-updates/YYYY/YYYY-MM-DD_to_YYYY-MM-DD.md
-# 요약: quality-updates-writer 스킬 SUMMARIZE (첨부 전부·완독)
+# HWP/HWPX: fetch·B/C/D/E 수집 직후 sidecar. 재변환: python scripts/convert_hwp_sidecars.py <분기.md|경로|레인 루트>
+# 요약: quality-updates-writer 스킬 SUMMARIZE (첨부 전부·완독; hwp/hwpx = sidecar 본문)
 python scripts/prepare_deploy.py
 python scripts/export_corpus.py --strict
 # 볼트 raw 핸드오프 (dest 계약: intake-archive §4.1). Cloud에 vault 없으면 --dest로 검증 경로
@@ -235,9 +236,11 @@ Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](..
 | [intake-archive.md](intake-archive.md) | 입수 아카이브 B–E SSOT |
 | [quarterly-automation-docs](../superpowers/specs/2026-11-27-quarterly-automation-docs-design.md) | Automation 문서·V-249 전체 해제 목표 |
 | [quarterly-raw-handoff](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md) | 볼트 raw 핸드오프 DoD (D1–D6) |
+| [hwp-markdown-sidecar](../superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md) | HWP/HWPX sidecar 완독·export 계약 (M1–M3) |
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-01 | HWP/HWPX: 수신 직후 sidecar·완독=sidecar·export 원본+sidecar. `convert_hwp_sidecars.py`. M5 Whale→PDF 폐기는 후속(T24) |
 | 2026-11-30 | 백필 Automation 체인(A+1): 포인터·§7.2·별도 프롬프트. Q3 기준점 → Activate로 Q2 |
 | 2026-11-30 | 볼트 raw 핸드오프를 루틴 5a·G8로 승격 ([handoff 스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md)) |
 | 2026-11-29 | 레인 A–E 첨부: 전부 수신·완독·요약. `fetch_attachments`를 체크리스트·명령에 명시 |

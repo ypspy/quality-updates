@@ -17,11 +17,11 @@ Timing: only run for a calendar quarter whose update instant (next month day 5 0
 
 Do:
 1. Confirm target year/quarter from the calendar.
-2. Lane A: crawl.py (dry-run recommended first), then curation markers, fetch_attachments.py so every page attachment is saved and marked, quality-updates-writer SUMMARIZE (read every marked attachment fully, then summarize), nav/index draft, prepare_deploy, export_corpus --strict, export_quarterly_raw.py for the quarter (copy every source-marker attachment to vault raw/; if vault dest is missing use --dest for a verify path and treat waiting/conflict as failure), validation gates.
-3. Lane B: crawl_fss_replies.py (limit 1 smoke then full as existing CLI). Receive every attachment; extract/read fully (local HWP extract).
-4. Lane C: crawl_kasb_replies.py. Receive every attachment; extract/read fully.
-5. Lane D: ingest publicly available FSC/SFC agendas/decisions/minutes (all attachment types offered, including HWP); attach_sanction_minutes as needed. Do not force unpublished minutes on the same day; on this run also do 1d′ for the previous quarter’s still-missing D items.
-6. Lane E: ingest publicly available KASB meeting materials per kasb-meetings-collector.md; download every attachment. Use --dry-run unless live collection is already approved for this environment; do not newly authorize --live yourself.
+2. Lane A: crawl.py (dry-run recommended first), then curation markers, fetch_attachments.py so every page attachment is saved and marked; every .hwp/.hwpx must get a markdown sidecar ({original}.md) on save — non-zero exit on sidecar failure → stop the routine. quality-updates-writer SUMMARIZE (read every marked attachment fully: hwp/hwpx = sidecar body, not extract_hwp.py), nav/index draft, prepare_deploy, export_corpus --strict, export_quarterly_raw.py for the quarter (copy every source-marker attachment plus required hwp/hwpx sidecars to vault raw/; if vault dest is missing use --dest for a verify path and treat waiting/conflict as failure), validation gates.
+3. Lane B: crawl_fss_replies.py (limit 1 smoke then full as existing CLI). Receive every attachment; on each .hwp/.hwpx write sidecar on save (non-zero on failure); read sidecar for summarize/export contracts.
+4. Lane C: crawl_kasb_replies.py. Same HWP/HWPX sidecar on save and read.
+5. Lane D: ingest publicly available FSC/SFC agendas/decisions/minutes (all attachment types offered, including HWP); attach_sanction_minutes as needed; HWP/HWPX sidecar on save. Do not force unpublished minutes on the same day; on this run also do 1d′ for the previous quarter’s still-missing D items.
+6. Lane E: ingest publicly available KASB meeting materials per kasb-meetings-collector.md; download every attachment; HWP/HWPX sidecar on save. Use --dry-run unless live collection is already approved for this environment; do not newly authorize --live yourself.
 7. Open a **draft** pull request only. PR title/body must list lanes/steps run and gate results (validate --strict, lint_public_body, pytest, mkdocs --strict, lint:md if docs changed, export_corpus --strict). Include corpus diff when applicable.
 
 Never:

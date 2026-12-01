@@ -21,7 +21,7 @@
 | ID | 완료 기준 |
 |----|-----------|
 | **D1** | 요약 대상 항목마다 `data/quarterly-processed/{stem}/` 처리기록이 있고, 그 항목의 `<!-- source: … -->` 마커 세트(전부)와 1:1로 연결된다. `skip`·Appendix·`no_summary` 제외. |
-| **D2** | `export_quarterly_raw(분기.md)`가 처리기록 + 본문 source 마커가 가리키는 첨부 **전부**를 vault `raw/`에 복사한다. 파일 누락·해시 충돌은 `waiting`/`conflict`로 exit ≠ 0. |
+| **D2** | `export_quarterly_raw(분기.md)`가 처리기록 + 본문 source 마커가 가리키는 첨부 **전부**를 vault `raw/`에 복사한다. `hwp`/`hwpx` 마커는 **바이너리와** `{원본 경로}.md` **sidecar 둘 다** 복사 대상이다. 원본·sidecar 누락·해시 충돌은 `waiting`/`conflict`로 exit ≠ 0. |
 | **D3** | 정규 분기 루틴 게이트에 export 검증이 들어간다 (dry-run 또는 실복사; 비0이면 루틴 중단). skip·Appendix 제외 유지. |
 | **D4** | dest 기본값·`obsidian-valut` 오타 정리. Cloud / 로컬 / 박스 dest·주체·시기가 intake-archive 옵션3(또는 이 스펙 §dest)로 문서화된다. dest 없으면 복사 0 + 명확한 exit를 테스트로 고정. |
 | **D5** | 읽을 수 없는 마커·파일 누락만 `waiting`. HWP/HWPX를 “변환 대기”로 취급하지 않는다. 살아 있는 스펙·운영 문서에 Grok / Whale / `pending_whale` 변환·C-011 PDF-only 문구를 두지 않는다. |
@@ -106,4 +106,5 @@ PR 본문에 dry-run 로그·변경 범위·비밀값 없음. CI: pytest / valid
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-01 | D2: hwp/hwpx export에 sidecar(`{원본}.md`) 필수 ([HWP sidecar](2026-12-01-hwp-markdown-sidecar-design.md) M2). |
 | 2026-11-30 | 초판. 안 1 DoD(D1–D6). #210 전제. 변환/Whale/봇 Non-goal. |
