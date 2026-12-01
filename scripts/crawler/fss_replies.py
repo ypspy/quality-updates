@@ -1328,7 +1328,7 @@ def copy_archive_markdown(
     update_pending: bool = False,
     sibling_rev: str | None = None,
 ) -> tuple[int, int, int]:
-    """item.md만 dest로 복사한다. 첨부는 복사하지 않는다.
+    """item.md와 (기본 경로만) 첨부 쪽 HWP sidecar ``*.hwp.md``/``*.hwpx.md`` 를 dest로 복사한다.
 
     기본은 대상이 있으면 건너뛴다. update_pending 일 때는 대상 extract_status 가
     pending_extract(또는 구 pending_whale)이고 소스가 더 이상 추출 대기가 아닐 때만 덮어쓴다.

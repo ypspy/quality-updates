@@ -525,7 +525,7 @@ def _save_download(
         fname = download_helpers.safe_attachment_storage_name(hint, body, fallback_stem="attachment")
     path = _store_body(folder, fname, body)
     saved_type = source_type_for_filename(path.name)
-    if saved_type == "hwp":
+    if Path(path.name).suffix.lower() in {".hwp", ".hwpx"}:
         try:
             write_hwp_sidecar(path)
         except HwpConvertError as exc:

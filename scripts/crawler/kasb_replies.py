@@ -912,6 +912,10 @@ def copy_archive_markdown(
     *,
     sibling_rev: str | None = None,
 ) -> tuple[int, int] | tuple[int, int, int]:
+    """item.md를 dest로 복사한다. 기본 경로에서는 첨부 HWP sidecar 도 함께 복사한다.
+
+    sibling_rev 가 있으면 ``item.md`` 와 manifest 만 복사하며 sidecar 는 복사하지 않는다.
+    """
     if sibling_rev is None:
         dest.mkdir(parents=True, exist_ok=True)
         copied = 0

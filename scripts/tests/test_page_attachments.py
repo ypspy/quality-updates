@@ -164,3 +164,29 @@ def test_download_page_attachments_route(monkeypatch, tmp_path):
     assert data["skipped_hwp"] == []
     assert (tmp_path / "downloads" / "a.pdf").is_file()
     assert (tmp_path / "downloads" / "a.hwp").is_file()
+
+
+def test_hml_saved_without_hwp_sidecar(monkeypatch, tmp_path):
+    sidecar_calls = []
+
+    def track_write(binary, **kwargs):
+        sidecar_calls.append(binary)
+        raise AssertionError("write_hwp_sidecar must not run for .hml")
+
+    monkeypatch.setattr("editor.page_attachments.write_hwp_sidecar", track_write)
+    root = tmp_path
+    folder = root / "downloads"
+    saved = page_attachments._save_download(
+        "https://example.com/doc.hml",
+        b"HML-BYTES",
+        "application/octet-stream",
+        'attachment; filename="doc.hml"',
+        root=root,
+        folder=folder,
+        filename_hint="doc.hml",
+    )
+    assert saved.source_type == "hwp"
+    assert saved.name == "doc.hml"
+    assert sidecar_calls == []
+    assert (folder / "doc.hml").is_file()
+    assert not (folder / "doc.hml.md").exists()
