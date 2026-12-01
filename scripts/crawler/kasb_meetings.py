@@ -21,6 +21,8 @@ from pathlib import Path
 import yaml
 from bs4 import BeautifulSoup, NavigableString
 
+from hwp_sidecar import write_hwp_sidecar
+
 LIST_URL = "https://www.kasb.or.kr/front/board/calListA.do"
 VIEW_URL = "https://www.kasb.or.kr/front/board/calView.do"
 VIEW_B_URL = "https://www.kasb.or.kr/front/board/calViewB.do"
@@ -52,6 +54,7 @@ _DISCLAIMER_RE = re.compile(
 )
 _BAD_NAME_RE = re.compile(r"[\x00-\x1f/\\]+")
 _DONE_STATUS = {"saved", "meta_only"}
+_HWP_SUFFIXES = {".hwp", ".hwpx"}
 
 
 @dataclass(frozen=True)
@@ -806,7 +809,9 @@ def collect(
             (folder / "agenda").mkdir(exist_ok=True)
             (folder / "results").mkdir(exist_ok=True)
             for item, payload in blobs:
-                (folder / item.role / item.saved_name).write_bytes(payload)
+                path = folder / item.role / item.saved_name
+                path.write_bytes(payload)
+                _write_hwp_sidecar_if_needed(path)
             text = compose_record(plan, _now_stamp(now))
             (folder / "record.md").write_text(text, encoding="utf-8")
             if meet_error:
@@ -851,6 +856,11 @@ def _note_absent(result: dict, lines: list[str]) -> None:
         result["counts"]["failed"] += 1
         result["errors"].append(line)
     result["missing"] = lines
+
+
+def _write_hwp_sidecar_if_needed(path: Path) -> None:
+    if path.suffix.lower() in _HWP_SUFFIXES:
+        write_hwp_sidecar(path)
 
 
 def _short_error(exc: BaseException) -> str:
