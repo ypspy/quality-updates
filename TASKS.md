@@ -59,5 +59,5 @@
 - V-249 1파 한도: **X = 2,000,000 비캐시 Tokens** (AGENTS.md §0).
 - DoD 감사(콘텐츠 미수정): Format Fail ~269 / 완결성 Fail ~1354 (2012–2026 Q3). 해소는 T10 **분기** 체인 PR.
 - 백필 기준점: 포인터 `2026-Q3`(골드셋). 정규 분기 Automation(`a821548c-…`)과 백필 Automation은 분리. 다음 사용자 액션 = T23 Activate → `2026-Q2`.
-- 2026-Q3 골드셋 재점검(2026-12-01): Format Pass. Completeness 큐레이션 프록시 잔차 9(`분류불일치` 1·`본문누락` 8) — 소유자 확인 전 선별 미변경. Raw 핸드오프 D1–D6: 스펙·게이트·pytest Pass, Cloud에서 첨부 실파일 waiting(랩탑/박스 재검증).
+- 2026-Q3 골드셋: Format Pass. Completeness 큐레이션 잔차 9는 본문 편입·요약으로 해소(브랜치 `cursor/q3-2026-rewrite-5155`). Raw 핸드오프 D1–D6: 스펙·게이트·pytest Pass. Cloud에서 첨부 재수신·HWP 사이드카·마커 정정 후 `export_quarterly_raw` **D2 waiting=0**(2026-12-01).
 - 작성 Fail → 머지 검토 전 Agent 자체 수정. 독립 리뷰는 Pass/Fail 기록만(AGENTS §6.3).
