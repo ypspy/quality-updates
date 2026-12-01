@@ -28,7 +28,7 @@ HWP/HWPX 첨부 원본(바이너리)은 유지한 채, **같은 경로의 마크
 | 제외 엔진 | `extract_hwp.py`, `pyhwpx`/한/글 COM, 별도 변환 워커, 유료 SaaS |
 | 산출 위치 | 원본 옆 sidecar + export 시 vault 복사 |
 | 실패 | **하드 실패** (exit ≠ 0). 부분 진행 금지 |
-| 마커 | `<!-- source: hwp|… -->` 유지. `source: md` 신설 없음 |
+| 마커 | 기존 hwp/hwpx `source` HTML 주석 유지. md용 source 신설 없음 |
 
 ---
 
