@@ -33,6 +33,7 @@ Quality Updates **저장소 운영·개발·Agent**용 문서 목록입니다.
 | [quarterly-automation-prompt.md](quarterly-automation-prompt.md) | **정규 분기 Automation 프롬프트** — UI 붙여넣기 정본. UI는 등록·Enable됨(파일럿 전) |
 | [backfill-automation-prompt.md](backfill-automation-prompt.md) | **백필 체인 Automation 프롬프트** — 포인터 `data/qu-backfill-pointer.txt`. 첫 Activate→Q2; 머지→직전 분기. Enable은 사용자 |
 | [intake-archive.md](intake-archive.md) | **입수 아카이브 B–E** — 경로·키·git·볼트 As-Is SSOT |
+| [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md) | **raw → Google Drive** 핸드오프 프롬프트 — `quality-updates-raw/{YYYY-QN}/` 정본 dest |
 | [editor-curation-workflow.md](editor-curation-workflow.md) | **편집기** — 마커, skip, prepare_deploy |
 | [curation-rules.md](curation-rules.md) | **큐레이션 규칙** — 스킵·링크만·요약·출처 제안. 편집기를 대체하지 않음 |
 | [curation-backtest.md](curation-backtest.md) | 위 규칙의 과거 분기 일치도 |

@@ -59,11 +59,12 @@
 
 | 환경 | dest 예 | 누가 |
 |------|---------|------|
-| 랩탑 | `C:\dev\obsidian-vault\raw` | 사람 / 로컬 Agent |
-| 봇 박스 | `/workspace/vault/raw` | 공유 clone (Kale 등) |
-| Cloud Agent | vault clone이 없으면 **복사 안 함** + 비0 exit | QU는 검증만; vault 쓰기는 별도 |
+| **정본 (우선)** | Google Drive `quality-updates-raw/{YYYY-QN}/` | Cloud Agent / 사람 (Drive MCP 또는 동기화 미러) |
+| 랩탑 | `C:\dev\obsidian-vault\raw` 또는 Drive 미러 | 사람 / 로컬 Agent |
+| 봇 박스 | `/workspace/vault/raw` 또는 Drive 미러 | 공유 clone (Kale 등) |
+| Cloud Agent | `--dest` 로컬 검증 후 Drive `quality-updates-raw/` 업로드; `wiki/` 금지 | QU 검증 + 클라우드 스테이징 |
 
-`--dest`로 덮을 수 있다. 기본값은 위 랩탑 경로(철자 수정)다. intake-archive §4 옵션3에 같은 표를 옮기거나 이 절을 링크로 둔다.
+`--dest`로 덮을 수 있다. 스크립트 기본값은 당분간 랩탑 경로(철자 수정)를 유지하고, **운영 정본 dest는 Drive**다. 살아 있는 표: [intake-archive §4.1](../../project/intake-archive.md). 프롬프트: [raw-cloud-handoff-prompt.md](../../project/raw-cloud-handoff-prompt.md).
 
 ---
 
@@ -106,5 +107,5 @@ PR 본문에 dry-run 로그·변경 범위·비밀값 없음. CI: pytest / valid
 
 | 날짜 | 변경 |
 |------|------|
-| 2026-12-01 | D2: hwp/hwpx export에 sidecar(`{원본}.md`) 필수 ([HWP sidecar](2026-12-01-hwp-markdown-sidecar-design.md) M2). |
+| 2026-12-01 | dest: Google Drive `quality-updates-raw/` 정본; Cloud 검증 dest + Drive 업로드. D2 sidecar 필수 ([HWP sidecar](2026-12-01-hwp-markdown-sidecar-design.md) M2). |
 | 2026-11-30 | 초판. 안 1 DoD(D1–D6). #210 전제. 변환/Whale/봇 Non-goal. |

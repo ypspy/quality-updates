@@ -54,11 +54,16 @@
 
 | 환경 | dest 예 | 누가 |
 |------|---------|------|
-| 랩탑 | `C:\dev\obsidian-vault\raw` | 사람 / 로컬 Agent (`export_quarterly_raw` 기본값) |
-| 봇 박스 | `/workspace/vault/raw` | 공유 clone |
-| Cloud Agent | vault clone 없으면 복사 안 함 + 비0; `--dest`로 검증 경로 | QU 검증 / vault 쓰기는 별도 |
+| **정본 (우선)** | Google Drive 폴더 `quality-updates-raw/{YYYY-QN}/` (루트 id·동기화 경로는 운영자가 Drive에서 유지) | Cloud Agent / 사람 — Drive MCP 또는 Drive 데스크톱 동기화 경로에 `export_quarterly_raw --dest …` |
+| 랩탑 (레거시·선택) | `C:\dev\obsidian-vault\raw` 또는 Drive 동기화 미러 | 사람 / 로컬 Agent (`export_quarterly_raw` 기본값은 당분간 랩탑 경로; Cloud는 Drive 정본) |
+| 봇 박스 | `/workspace/vault/raw` 또는 Drive 미러 | 공유 clone |
+| Cloud Agent | vault clone 없으면 **로컬 검증 dest**(`--dest /tmp/…`)로 D2(waiting=0) 확인 후, **사이드카·raw 산출물을 Google Drive `quality-updates-raw/`에 업로드** | QU 검증 + Drive 스테이징. `wiki/` 작성 금지 |
 
-`--dest`로 덮을 수 있다. 분기 본문 source 마커 첨부 **전부**를 `quality-updates-sources/{stem}/`에 복사한다.
+`--dest`로 덮을 수 있다. 분기 본문 source 마커 첨부 **전부**를 `quality-updates-sources/{stem}/`에 복사한다. `hwp`/`hwpx`는 바이너리 + `{원본}.md` sidecar.
+
+**Cloud 임시 스테이징 (2026-Q3):** Cursor Cloud에만 있던 HWP sidecar 51건을 Drive `quality-updates-raw/2026-Q3/`에 옮김 — 정본 아카이브 `2026-Q3-hwp-sidecars.zip` + `MANIFEST.md`. 폴더: <https://drive.google.com/drive/folders/1aZNsGYFvKVYiko5d62L1XhQGjt3gYKQN>. 이후 분기도 같은 `quality-updates-raw/{YYYY-QN}/` 패턴.
+
+프롬프트 정본: [quarterly-automation-prompt.md](quarterly-automation-prompt.md), [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md).
 
 ---
 
@@ -66,5 +71,6 @@
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-01 | §4.1: raw 정본 dest를 Google Drive `quality-updates-raw/`로; Cloud→Drive Q3 sidecar 스테이징 기록 |
 | 2026-11-30 | §4.1 분기 raw dest 계약 (안 1 DoD / handoff 스펙) |
 | 2026-11-27 | 초판. 가이드 §3.3 As-Is를 교차 레인 SSOT로 승격 (스펙 intake-archive-ssot, 범위 1) |
