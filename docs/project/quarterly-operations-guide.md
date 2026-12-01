@@ -200,23 +200,23 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 | 항목 | 내용 |
 |------|------|
 | 포인터 SSOT | [`data/qu-backfill-pointer.txt`](../../data/qu-backfill-pointer.txt) — 한 줄 `YYYY-QN` = **완료된 최신 분기**. 다음 작업 = **직전 분기** |
-| 기준점 | 초기 `2026-Q3`(골드셋). 첫 **Activate** → `2026-Q2` |
-| 트리거 | (1) 첫 실행: UI Manual/Activate. (2) 이후: 백필 draft PR이 **main에 머지**되고 포인터가 갱신될 때 |
+| 기준점 | 초기 `2026-Q3`(골드셋). 첫 **Activate/Test** → `2026-Q2` |
+| 트리거 | UI **PR merged → main**은 플랫폼상 OR라 **아무 main 머지**에도 기동될 수 있다. 실질 필터는 프롬프트 가드: 머지 기동 시 해당 PR에 라벨 **`QUBACKFILL`** 없으면 즉시 종료. 첫 체인은 Manual/Test/Activate(가드 예외). UI label AND는 신뢰하지 말고 끄는 것을 권장 |
 | 프롬프트 정본 | [backfill-automation-prompt.md](backfill-automation-prompt.md) |
-| 산출 | Format·완결성 DoD Pass 후 **draft PR만** (제목에 `backfill-YYYY-QN`). 동시 백필 PR **1건** |
+| 산출 | Format·완결성 DoD Pass 후 **draft PR만** (제목 `backfill-YYYY-QN`, 라벨 `QUBACKFILL`). 동시 백필 PR **1건** |
 | 한도 | V-249 **X = 2,000,000** 비캐시 Tokens. 소진 시 중단·사용자 보고 |
 | 금지 | 머지, force-push, 비밀값, vault `wiki/` 직접 쓰기, GrokBot, #184·#185 부활 |
-| 전문가 | draft PR 머지 여부만 결정 → 머지가 다음 분기 트리거 |
+| 전문가 | draft PR 머지 여부만 결정 → **`QUBACKFILL` 유지 머지**가 다음 분기 트리거 |
 
 ### 7.2.1 사용자 UI 등록 체크리스트 (백필)
 
 1. [cursor.com/automations](https://cursor.com/automations)에서 **새** Automation을 만든다 (분기 Routine과 별개).
 2. Repository = `ypspy/quality-updates`, base `main`.
-3. Trigger = PR merged to `main` (포인터/`backfill-` PR). 첫 기동은 Manual/Activate.
+3. Trigger = PR merged to `main` (아무 머지에도 불릴 수 있음). 불안정한 **label AND는 UI에서 끄고**, 필터는 프롬프트 `QUBACKFILL` 가드에 맡긴다. 첫 기동은 **Manual/Test/Activate**.
 4. Prompt = [backfill-automation-prompt.md](backfill-automation-prompt.md) 펜스 안 텍스트 전체.
-5. Pull request = draft만. 머지 도구 없음.
+5. Pull request = draft만. 머지 도구 없음. 백필 draft·머지 PR에 라벨 **`QUBACKFILL`**을 붙인다.
 6. **Enable은 사용자만.** 에이전트는 생성·Enable·재설정하지 않는다.
-7. 문서 머지 후 **Activate 1회**로 `2026-Q2` draft PR을 받는다.
+7. 문서 머지 후 **Test/Activate 1회**로 `2026-Q2` draft PR을 받는다.
 
 Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md). 백필 런도 동일 게이트를 쓴다. `wiki/` 작성은 vault/Kale 비범위.
 
@@ -240,6 +240,7 @@ Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](..
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-01 | 백필 Automation: 트리거 OR 전제 → 프롬프트 `QUBACKFILL` 가드. UI label AND 비권장. 첫 실행 Test/Activate |
 | 2026-12-01 | HWP/HWPX: 수신 직후 sidecar·완독=sidecar·export 원본+sidecar. `convert_hwp_sidecars.py`. M5 Whale→PDF 폐기는 후속(T24) |
 | 2026-11-30 | 백필 Automation 체인(A+1): 포인터·§7.2·별도 프롬프트. Q3 기준점 → Activate로 Q2 |
 | 2026-11-30 | 볼트 raw 핸드오프를 루틴 5a·G8로 승격 ([handoff 스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md)) |
