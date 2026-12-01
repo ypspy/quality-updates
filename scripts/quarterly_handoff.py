@@ -157,6 +157,31 @@ def _source_markers(body: str) -> list[tuple[str, str]]:
     return [(kind.lower(), ref.strip()) for kind, ref in SOURCE_RE.findall(body)]
 
 
+def _place_named(
+    data: bytes,
+    filename: str,
+    folder_label: str,
+    sources_dir: Path,
+    today: date,
+    copied: list[str],
+    skipped: list[str],
+    conflicts: list[str],
+    seen: dict[str, bytes],
+) -> None:
+    """Copy ``filename``. A different file with the same basename in this run gets a folder prefix.
+
+    A later run that changes one path still uses the dated snapshot in ``_copy_bytes``.
+    """
+    prior = seen.get(filename)
+    if prior is None or prior == data:
+        seen[filename] = data
+        _copy_bytes(data, sources_dir / filename, today, copied, skipped, conflicts)
+        return
+    qualified = f"{folder_label}__{filename}"
+    seen[qualified] = data
+    _copy_bytes(data, sources_dir / qualified, today, copied, skipped, conflicts)
+
+
 def _copy_item_files(
     body: str,
     downloads: Path,
@@ -167,6 +192,7 @@ def _copy_item_files(
     skipped: list[str],
     waiting: list[str],
     conflicts: list[str],
+    seen: dict[str, bytes],
 ) -> bool:
     """Copy every source marker file for one item. Missing files go to ``waiting``."""
     markers = _source_markers(body)
@@ -174,12 +200,28 @@ def _copy_item_files(
     for kind, ref in markers:
         if kind in DOWNLOAD_KINDS:
             source = _download_file(downloads, ref)
-            if not source.is_file():
+            try:
+                present = source.is_file()
+            except OSError as exc:
+                if exc.errno == 36:
+                    waiting.append(Path(ref).name)
+                    missing = True
+                    continue
+                raise
+            if not present:
                 waiting.append(Path(ref).name)
                 missing = True
                 continue
-            _copy_bytes(
-                source.read_bytes(), sources_dir / source.name, today, copied, skipped, conflicts
+            _place_named(
+                source.read_bytes(),
+                source.name,
+                source.parent.name,
+                sources_dir,
+                today,
+                copied,
+                skipped,
+                conflicts,
+                seen,
             )
             if kind in {"hwp", "hwpx"}:
                 side = sidecar_path(source)
@@ -187,13 +229,16 @@ def _copy_item_files(
                     waiting.append(side.name)
                     missing = True
                 else:
-                    _copy_bytes(
+                    _place_named(
                         side.read_bytes(),
-                        sources_dir / side.name,
+                        side.name,
+                        side.parent.name,
+                        sources_dir,
                         today,
                         copied,
                         skipped,
                         conflicts,
+                        seen,
                     )
             continue
         if kind == "clip":
@@ -202,7 +247,17 @@ def _copy_item_files(
                 waiting.append(dest_name)
                 missing = True
                 continue
-            _copy_bytes(data, sources_dir / dest_name, today, copied, skipped, conflicts)
+            _place_named(
+                data,
+                dest_name,
+                "clip",
+                sources_dir,
+                today,
+                copied,
+                skipped,
+                conflicts,
+                seen,
+            )
     return missing
 
 
@@ -239,6 +294,7 @@ def export_quarter(
     skipped: list[str] = []
     waiting: list[str] = []
     conflicts: list[str] = []
+    seen: dict[str, bytes] = {}
     missing = False
 
     quarter_bytes = Path(md_path).read_bytes()
@@ -254,7 +310,16 @@ def export_quarter(
         if SKIP_RE.search(link_line + "\n" + body):
             continue
         if _copy_item_files(
-            body, downloads, clips, sources_dir, today, copied, skipped, waiting, conflicts
+            body,
+            downloads,
+            clips,
+            sources_dir,
+            today,
+            copied,
+            skipped,
+            waiting,
+            conflicts,
+            seen,
         ):
             missing = True
         filename = _record_filename(date_text, title)

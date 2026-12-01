@@ -428,3 +428,50 @@ def test_selected_editor_clip_json_copies_raw_text(tmp_path: Path):
     assert not (
         missing_dest / "quality-updates-sources" / "missing-clip" / "clip_1700000077_11111111.txt"
     ).exists()
+
+
+def test_same_basename_from_different_folders_does_not_conflict(tmp_path: Path):
+    root = tmp_path / "repo"
+    downloads = root / "downloads"
+    first = downloads / "sanctions" / "2026-a"
+    second = downloads / "sanctions" / "2026-b"
+    third = downloads / "sanctions" / "2026-c"
+    for folder, payload in ((first, b"%PDF-A"), (second, b"%PDF-B"), (third, b"%PDF-C")):
+        folder.mkdir(parents=True)
+        (folder / "minutes.pdf").write_bytes(payload)
+    md = root / "2026-04-01_to_2026-06-30.md"
+    md.write_text(
+        "\n".join(
+            [
+                "### 금융위원회",
+                "#### 제재 의결",
+                "- (26-04-01) [첫째](https://fsc.go.kr/no010101/1)",
+                "    <!-- source: pdf|downloads/sanctions/2026-a/minutes.pdf -->",
+                '    !!! note "위원 논의"',
+                "",
+                "        - (의결) 원안",
+                "- (26-04-16) [둘째](https://fsc.go.kr/no010101/2)",
+                "    <!-- source: pdf|downloads/sanctions/2026-b/minutes.pdf -->",
+                '    !!! note "위원 논의"',
+                "",
+                "        - (의결) 원안",
+                "- (26-05-07) [셋째](https://fsc.go.kr/no010101/3)",
+                "    <!-- source: pdf|downloads/sanctions/2026-c/minutes.pdf -->",
+                '    !!! note "위원 논의"',
+                "",
+                "        - (의결) 원안",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    dest = tmp_path / "raw"
+    dest.mkdir()
+    result = export_quarter(md, downloads, root / "clips", dest, date(2026, 12, 1), repo_root=root)
+    folder = dest / "quality-updates-sources" / "2026-04-01_to_2026-06-30"
+    assert result.exit_code == 0
+    assert result.conflicts == []
+    assert result.waiting == []
+    assert (folder / "minutes.pdf").read_bytes() == b"%PDF-A"
+    assert (folder / "2026-b__minutes.pdf").read_bytes() == b"%PDF-B"
+    assert (folder / "2026-c__minutes.pdf").read_bytes() == b"%PDF-C"
