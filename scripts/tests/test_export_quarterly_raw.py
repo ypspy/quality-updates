@@ -43,6 +43,7 @@ def test_export_copies_body_pdf_and_note_without_rereading(tmp_path: Path):
     downloads.mkdir(parents=True)
     (downloads / "ifrs.pdf").write_bytes(b"%PDF-1")
     (downloads / "ifrs.hwpx").write_bytes(b"HWPX")
+    (downloads / "ifrs.hwpx.md").write_text("x" * 80 + "\n", encoding="utf-8")
     (downloads / "exam.pdf").write_bytes(b"%PDF-EXAM")
     (downloads / "appendix.pdf").write_bytes(b"%PDF-APP")
     md = root / "2026-07-01_to_2026-09-30.md"
@@ -56,6 +57,7 @@ def test_export_copies_body_pdf_and_note_without_rereading(tmp_path: Path):
     repo_record = root / "data" / "quarterly-processed" / "2026-07-01_to_2026-09-30"
     assert copied_pdf.read_bytes() == b"%PDF-1"
     assert (sources / "ifrs.hwpx").read_bytes() == b"HWPX"
+    assert (sources / "ifrs.hwpx.md").read_text(encoding="utf-8") == "x" * 80 + "\n"
     assert not (sources / "exam.pdf").exists()
     assert not (sources / "appendix.pdf").exists()
     assert "매년 제출" in next(record.glob("*.md")).read_text(encoding="utf-8")
@@ -72,6 +74,7 @@ def _write_quarter(root: Path) -> tuple[Path, Path]:
     downloads.mkdir(parents=True)
     (downloads / "ifrs.pdf").write_bytes(b"%PDF-1")
     (downloads / "ifrs.hwpx").write_bytes(b"HWPX")
+    (downloads / "ifrs.hwpx.md").write_text("x" * 80 + "\n", encoding="utf-8")
     md = root / "2026-07-01_to_2026-09-30.md"
     md.write_text(QUARTER, encoding="utf-8")
     return md, downloads
@@ -261,6 +264,7 @@ def test_hwp_only_marker_copies_when_file_exists(tmp_path: Path):
     downloads = root / "downloads"
     downloads.mkdir(parents=True)
     (downloads / "only.hwp").write_bytes(b"HWP-BYTES")
+    (downloads / "only.hwp.md").write_text("x" * 80 + "\n", encoding="utf-8")
     md = root / "2026-07-01_to_2026-09-30.md"
     md.write_text(
         "- (26-09-11) [한글만](https://fsc.go.kr/1)\n"
@@ -272,10 +276,31 @@ def test_hwp_only_marker_copies_when_file_exists(tmp_path: Path):
     dest = tmp_path / "raw"
     dest.mkdir()
     result = export_quarter(md, downloads, root / "clips", dest, date(2026, 11, 5), repo_root=root)
-    copied = dest / "quality-updates-sources" / "2026-07-01_to_2026-09-30" / "only.hwp"
-    assert copied.read_bytes() == b"HWP-BYTES"
+    sources = dest / "quality-updates-sources" / "2026-07-01_to_2026-09-30"
+    assert (sources / "only.hwp").read_bytes() == b"HWP-BYTES"
+    assert (sources / "only.hwp.md").read_text(encoding="utf-8") == "x" * 80 + "\n"
     assert result.exit_code == 0
     assert result.waiting == []
+
+
+def test_hwp_without_sidecar_is_waiting_nonzero(tmp_path: Path):
+    root = tmp_path / "repo"
+    downloads = root / "downloads"
+    downloads.mkdir(parents=True)
+    (downloads / "only.hwp").write_bytes(b"HWP-BYTES")
+    md = root / "2026-07-01_to_2026-09-30.md"
+    md.write_text(
+        "- (26-09-11) [한글만](https://fsc.go.kr/1)\n"
+        "    <!-- source: hwp|downloads/only.hwp -->\n"
+        "    !!! note \"주요 내용\"\n\n"
+        "        - 사실\n",
+        encoding="utf-8",
+    )
+    dest = tmp_path / "raw"
+    dest.mkdir()
+    result = export_quarter(md, downloads, root / "clips", dest, date(2026, 11, 5), repo_root=root)
+    assert result.exit_code == 1
+    assert "only.hwp.md" in result.waiting
 
 
 def test_missing_source_file_is_waiting_nonzero(tmp_path: Path):
