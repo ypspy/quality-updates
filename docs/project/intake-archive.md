@@ -63,12 +63,12 @@
 | 환경 | 권장 | 누가 |
 |------|------|------|
 | **정본** | Google Drive `quality-updates-raw/{YYYY-QN}/` | 운영자가 Drive에서 폴더 유지 |
-| 랩탑 / 봇 | Drive Desktop·미러 → `QU_RAW_DEST` | 사람 / Agent — export 한 번으로 sync |
-| Cloud (sync 없음) | `--dest`로 D2 검증 후 zip/MANIFEST를 Drive에 스테이징 | Agent. `wiki/` 금지 |
+| **Cloud / Automation (기본)** | `QU_RAW_DEST` 미설정 → `--dest`로 D2 검증 후 Drive MCP zip/MANIFEST 스테이징 | Agent. PC Drive sync 불필요. `wiki/` 금지 |
+| 랩탑 / 봇 (미러 있을 때만) | Drive Desktop·미러 → `QU_RAW_DEST` (Cloud에서는 비선호) | 사람 / Agent — export 한 번으로 sync |
 
 분기 본문 source 마커 첨부 **전부**를 `quality-updates-sources/{stem}/`에 복사한다. `hwp`/`hwpx`는 바이너리 + `{원본}.md` sidecar. `waiting`/`conflict` → exit ≠ 0.
 
-**Cloud 임시 스테이징 (2026-Q3):** HWP sidecar 51건 → Drive `quality-updates-raw/2026-Q3/` (`2026-Q3-hwp-sidecars.zip` + `MANIFEST.md`): <https://drive.google.com/drive/folders/1aZNsGYFvKVYiko5d62L1XhQGjt3gYKQN>.
+**Cloud 스테이징 선례 (2026-Q3):** HWP sidecar 51건 → Drive `quality-updates-raw/2026-Q3/` (`2026-Q3-hwp-sidecars.zip` + `MANIFEST.md`): <https://drive.google.com/drive/folders/1aZNsGYFvKVYiko5d62L1XhQGjt3gYKQN>. Automation은 이 Cloud-first 경로가 기본이다.
 
 프롬프트: [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md), [quarterly-automation-prompt.md](quarterly-automation-prompt.md).
 
@@ -78,6 +78,7 @@
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-02 | §4.1 Automation 기본을 Cloud-first(`--dest` + zip/MANIFEST)로; `QU_RAW_DEST`는 미러 있을 때만 |
 | 2026-12-01 | §4.1 안정축: Drive `quality-updates-raw/` 정본 + `QU_RAW_DEST`→`/{YYYY-QN}/` + Q3 sidecar 스테이징 |
 | 2026-11-30 | §4.1 분기 raw dest 계약 (안 1 DoD / handoff 스펙) |
 | 2026-11-27 | 초판. 가이드 §3.3 As-Is를 교차 레인 SSOT로 승격 (스펙 intake-archive-ssot, 범위 1) |
