@@ -12,6 +12,9 @@ Agent 진입·프롬프트: [AGENTS.md](../../AGENTS.md)
 
 | 날짜 | 파일 | 요약 |
 |------|------|------|
+| 2026-12-02 | [ade-drive-handoff-design.md](specs/2026-12-02-ade-drive-handoff-design.md) | A+D+E Drive full-tree zip(+MANIFEST); export_quarterly_raw 확장; D/E orphan waiting; 2025-Q4…2026-Q3 재스테이징 |
+| 2026-12-01 | [hwp-markdown-sidecar-design.md](specs/2026-12-01-hwp-markdown-sidecar-design.md) | HWP/HWPX → 마크다운 sidecar (레인 A–E); 완독·export 하드 게이트 |
+| 2026-11-30 | [quarterly-raw-handoff-design.md](specs/2026-11-30-quarterly-raw-handoff-design.md) | 분기 요약 → vault/Drive raw 핸드오프 DoD (D1–D6) |
 | 2026-11-27 | [summary-format-dod-design.md](specs/2026-11-27-summary-format-dod-design.md) | 2026 Q3 요약 형식 family DoD + excerpts/SKILL 정합 (Excerpt-only 유지) |
 | 2026-11-27 | [intake-archive-ssot-design.md](specs/2026-11-27-intake-archive-ssot-design.md) | 입수 아카이브 B–E 문서 SSOT (범위 1 · gitignore/볼트 후속) |
 | 2026-11-27 | [quarterly-automation-docs-design.md](specs/2026-11-27-quarterly-automation-docs-design.md) | 분기 Automation 프롬프트·UI 등록 문서; V-249 전체 해제 목표(파일럿 전) |
@@ -54,6 +57,8 @@ Agent 진입·프롬프트: [AGENTS.md](../../AGENTS.md)
 
 | 날짜 | 파일 | 요약 |
 |------|------|------|
+| 2026-12-02 | [ade-drive-handoff.md](plans/2026-12-02-ade-drive-handoff.md) | A+D+E full-tree Drive zip · orphan scan · `--pack-zip` · 프롬프트 E6 |
+| 2026-12-01 | [hwp-markdown-sidecar.md](plans/2026-12-01-hwp-markdown-sidecar.md) | HWP sidecar 코어·레인 훅·export·문서 |
 | 2026-11-27 | [summary-format-dod.md](plans/2026-11-27-summary-format-dod.md) | summary-formats DoD + Q3 gold-excerpts·SKILL 정합 |
 | 2026-11-27 | [intake-archive-ssot.md](plans/2026-11-27-intake-archive-ssot.md) | 입수 아카이브 B–E 문서 SSOT |
 | 2026-11-27 | [quarterly-automation-docs.md](plans/2026-11-27-quarterly-automation-docs.md) | 분기 Automation 프롬프트·§7 문서 |
