@@ -57,7 +57,7 @@
 | 3 | 요약 | A | Agent | `quality-updates-writer` SUMMARIZE: 첨부 **완독** 후 요약. `hwp`/`hwpx` 마커는 sidecar 본문으로 완독 (당일 반영된 D·E 공개분 포함) | note 블록 |
 | 4 | nav/index | A | Agent | 갱신일 이후 초안, 자동 머지 없음 | draft PR에 포함 |
 | 5 | 배포 전처리 | A | Agent | `prepare_deploy`, `export_corpus --strict`, 게이트 | CI + corpus · **draft PR** |
-| 5a | 볼트/클라우드 raw 핸드오프 | A | Agent | `export_quarterly_raw.py` (`raw_dest`: `QU_RAW_DEST`→`/{YYYY-QN}/` 또는 `--dest`; [intake-archive §4.1](intake-archive.md), [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md)). 마커 첨부 전부(A+linked D/E). `hwp`/`hwpx` = 바이너리+sidecar. Pass 후 `--pack-zip` → Drive `{YYYY-QN}-raw.zip`+`MANIFEST.md`. Linked D/E orphan·`waiting`/`conflict` → 중단 | stdout `dest`/`copied`/… |
+| 5a | 볼트/클라우드 raw 핸드오프 | A | Agent | `export_quarterly_raw.py` (`raw_dest`: `QU_RAW_DEST`→`/{YYYY-QN}/` 또는 `--dest`; [intake-archive §4.1](intake-archive.md), [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md)). 마커 첨부 전부(A+linked D/E). `hwp`/`hwpx` = 바이너리+sidecar. Pass 후 `--pack-zip` → Drive `{YYYY-QN}-raw.zip`+`MANIFEST.md`. 대용량 zip(Drive MCP ~750KiB 초과)은 rclone + Cursor secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`(값 금지); 작은 MANIFEST는 Drive MCP 허용. Linked D/E orphan·`waiting`/`conflict` → 중단 | stdout `dest`/`copied`/… |
 | 5b | 머지·배포 | — | 전문가 | **최종 배포 전 PR 머지 결정만** | Render |
 
 루틴 표 밖(한 줄·링크만): B0000291 **주간**.
@@ -111,7 +111,7 @@
 | G5 | `mkdocs build --strict` | |
 | G6 | `npm run lint:md` | `docs/` 변경 시 |
 | G7 | `python scripts/export_corpus.py --strict` | corpus diff를 PR에 포함 |
-| G8 | `python scripts/export_quarterly_raw.py <분기.md>` (+ Pass 시 `--pack-zip`) | dest 있으면 실복사; 없으면 `--dest`로 검증. Linked D/E orphan·waiting → 중단. Drive 정본 = full-tree `{YYYY-QN}-raw.zip`+MANIFEST ([ADE handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md)) |
+| G8 | `python scripts/export_quarterly_raw.py <분기.md>` (+ Pass 시 `--pack-zip`) | dest 있으면 실복사; 없으면 `--dest`로 검증. Linked D/E orphan·waiting → 중단. Drive 정본 = full-tree `{YYYY-QN}-raw.zip`+MANIFEST ([ADE handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md)). 대용량 zip → rclone(`RCLONE_DRIVE_SERVICE_ACCOUNT_JSON` 이름만); 상세 [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md) |
 | G9 | 전문가 머지 승인 → Render | 필수 칸 = 머지 결정만 |
 
 Python 문서·로컬: 3.11–3.12. CI: 3.11.
@@ -242,6 +242,7 @@ Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](..
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-02 | 5a·G8: 대용량 Drive zip → rclone + Cursor secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON` ([raw-cloud-handoff-prompt](raw-cloud-handoff-prompt.md)) |
 | 2026-12-02 | 5a·G8: full-tree `{YYYY-QN}-raw.zip` + linked D/E orphan waiting ([ADE handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md)) |
 | 2026-12-01 | 백필 Automation: 트리거 OR 전제 → 프롬프트 `QUBACKFILL` 가드. UI label AND 비권장. 첫 실행 Test/Activate |
 | 2026-12-01 | HWP/HWPX: 수신 직후 sidecar·완독=sidecar·export 원본+sidecar. `convert_hwp_sidecars.py`. M5 Whale→PDF 폐기는 후속(T24) |
