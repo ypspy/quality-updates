@@ -30,6 +30,7 @@ class ExportResult:
     skipped: list[str]
     waiting: list[str]
     conflicts: list[str]
+    orphans: list[str]
 
 
 def record_from_item(link: str, body: str) -> str:
@@ -273,6 +274,102 @@ def _repo_record_bytes(repo_root: Path, stem: str, filename: str, fresh: bytes |
     return fresh
 
 
+def _normalize_download_ref(ref: str) -> str:
+    relative = ref.strip().replace("\\", "/")
+    if relative.startswith("downloads/"):
+        relative = relative[len("downloads/") :]
+    return relative
+
+
+def _linked_session_dir(downloads: Path, ref: str) -> Path | None:
+    """Return the D/E session folder for a download ref, or None for lane A paths."""
+    relative = _normalize_download_ref(ref)
+    parts = [part for part in relative.split("/") if part]
+    if len(parts) < 2:
+        return None
+    if parts[0] == "sanctions":
+        return downloads / "sanctions" / parts[1]
+    if parts[0] == "kasb-meetings":
+        return downloads / "kasb-meetings" / parts[1]
+    return None
+
+
+def _is_ignored_orphan_candidate(path: Path, session_dir: Path, marked: set[Path]) -> bool:
+    """Return True when ``path`` is not an orphan attachment candidate (E3 ignore list)."""
+    name = path.name
+    if name.startswith(".") or name.startswith("_"):
+        return True
+    if name.lower() == "readme.md":
+        return True
+    try:
+        relative = path.relative_to(session_dir)
+    except ValueError:
+        return True
+    if any(part.startswith("_") or part.startswith(".") for part in relative.parts[:-1]):
+        return True
+    if name.endswith(".md"):
+        binary = Path(str(path)[: -len(".md")])
+        if binary.suffix.lower() in {".hwp", ".hwpx"} and binary.resolve() in marked:
+            return True
+    return False
+
+
+def _collect_marked_download_paths(
+    text: str, downloads: Path
+) -> tuple[set[Path], set[Path]]:
+    """Marked download files and linked D/E session dirs for non-skipped body items."""
+    marked: set[Path] = set()
+    sessions: set[Path] = set()
+    for _link_line, body, _date_text, _title in _items(text):
+        if SKIP_RE.search(_link_line + "\n" + body):
+            continue
+        for kind, ref in _source_markers(body):
+            if kind not in DOWNLOAD_KINDS:
+                continue
+            source = _download_file(downloads, ref)
+            try:
+                marked.add(source.resolve())
+            except OSError:
+                marked.add(source)
+            if kind in {"hwp", "hwpx"}:
+                side = sidecar_path(source)
+                try:
+                    marked.add(side.resolve())
+                except OSError:
+                    marked.add(side)
+            session = _linked_session_dir(downloads, ref)
+            if session is not None:
+                sessions.add(session)
+    return marked, sessions
+
+
+def _scan_linked_orphans(
+    downloads: Path, marked: set[Path], sessions: set[Path]
+) -> list[str]:
+    """Relative paths (under downloads/) for unmarked attachments in linked D/E folders."""
+    orphans: list[str] = []
+    for session in sorted(sessions, key=lambda path: str(path)):
+        if not session.is_dir():
+            continue
+        for path in sorted(session.rglob("*")):
+            if not path.is_file():
+                continue
+            try:
+                resolved = path.resolve()
+            except OSError:
+                resolved = path
+            if resolved in marked:
+                continue
+            if _is_ignored_orphan_candidate(path, session, marked):
+                continue
+            try:
+                relative = path.relative_to(downloads).as_posix()
+            except ValueError:
+                relative = path.name
+            orphans.append(relative)
+    return orphans
+
+
 def export_quarter(
     md_path: Path,
     downloads: Path,
@@ -282,7 +379,9 @@ def export_quarter(
     repo_root: Path | None = None,
 ) -> ExportResult:
     if not dest.parent.is_dir():
-        return ExportResult(exit_code=2, copied=[], skipped=[], waiting=[], conflicts=[])
+        return ExportResult(
+            exit_code=2, copied=[], skipped=[], waiting=[], conflicts=[], orphans=[]
+        )
 
     if repo_root is None:
         repo_root = _default_repo_root()
@@ -294,6 +393,7 @@ def export_quarter(
     skipped: list[str] = []
     waiting: list[str] = []
     conflicts: list[str] = []
+    orphans: list[str] = []
     seen: dict[str, bytes] = {}
     missing = False
 
@@ -330,10 +430,16 @@ def export_quarter(
         data = _repo_record_bytes(repo_root, stem, filename, fresh)
         _copy_bytes(data, records_dir / filename, today, copied, skipped, conflicts)
 
+    marked, sessions = _collect_marked_download_paths(text, downloads)
+    for relative in _scan_linked_orphans(downloads, marked, sessions):
+        orphans.append(relative)
+        waiting.append(Path(relative).name)
+
     return ExportResult(
         exit_code=1 if missing or conflicts or waiting else 0,
         copied=copied,
         skipped=skipped,
         waiting=waiting,
         conflicts=conflicts,
+        orphans=orphans,
     )

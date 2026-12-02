@@ -1,16 +1,17 @@
 # 분기 raw → 클라우드(Google Drive) 핸드오프 프롬프트
 
 Cursor Automation / Cloud Agent **본문에 붙여 넣거나**, 분기·백필 프롬프트의 raw 절을 이 계약으로 덮을 때 쓴다.  
-운영 SSOT: [intake-archive.md](intake-archive.md) §4.1 · [2026-11-30 handoff](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md) · `scripts/raw_dest.py`.
+운영 SSOT: [intake-archive.md](intake-archive.md) §4.1 · [2026-12-02 ADE Drive handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md) · [2026-11-30 handoff](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md) · `scripts/raw_dest.py`.
 
 ---
 
 ## 안정축 (요약)
 
-1. **정본** = Google Drive 폴더 `quality-updates-raw/{YYYY-QN}/` (레이아웃은 `export_quarterly_raw` 출력과 동일).
-2. **Automation / Cloud 기본** = `QU_RAW_DEST`를 **두지 않는다**. `export_quarterly_raw --dest <local-verify-path>`로 D2 Pass(waiting 0)까지 검증한 뒤, Drive MCP로 zip + `MANIFEST.md`를 `quality-updates-raw/{YYYY-QN}/`에 스테이징한다. PC Drive sync는 필수가 아니다.
+1. **정본** = Google Drive 폴더 `quality-updates-raw/{YYYY-QN}/` — **`{YYYY-QN}-raw.zip`(export dest 풀 트리) + `MANIFEST.md`**.
+2. **Automation / Cloud 기본** = `QU_RAW_DEST`를 **두지 않는다**. `export_quarterly_raw --dest <local-verify-path>`로 D2/E3 Pass(waiting 0, linked D/E orphan 없음)까지 검증한 뒤, 같은 CLI의 `--pack-zip <out-dir>`로 zip·MANIFEST를 만들고 Drive MCP로 `quality-updates-raw/{YYYY-QN}/`에 스테이징한다. PC Drive sync는 필수가 아니다.
 3. **선택(미러가 있을 때만)**: sync/미러 마운트가 **실제로 존재**하면 `QU_RAW_DEST` = 그 **루트**(`…/quality-updates-raw`)를 쓸 수 있다. 스크립트가 `/{YYYY-QN}/`를 붙인다. Cloud Automation에서는 선호하지 않는다.
-4. 개별 `.md`의 Docs 변환에 의존하지 않는다. `wiki/` 금지. `downloads/`·raw 바이너리는 PUBLIC git에 커밋하지 않음.
+4. Linked `downloads/sanctions/{회차}/` · `downloads/kasb-meetings/{세션}/` 안의 미마커 첨부(orphan) → `waiting` + `orphan …` → **exit ≠ 0** (조용히 zip에 넣지 않음).
+5. 개별 `.md`의 Docs 변환에 의존하지 않는다. `wiki/` 금지. `downloads/`·raw 바이너리는 PUBLIC git에 커밋하지 않음. B/C 전량 raw는 이 계약 밖.
 
 ---
 
@@ -19,14 +20,22 @@ Cursor Automation / Cloud Agent **본문에 붙여 넣거나**, 분기·백필 �
 ```text
 Raw handoff dest (Quality Updates) — Cloud-only default for Automation:
 
-1. Durable SSOT: Google Drive tree quality-updates-raw/{YYYY-QN}/ with the same layout export_quarterly_raw writes (quarter md, quality-updates-processed/{stem}/, quality-updates-sources/{stem}/; hwp/hwpx = binary + {path}.md sidecar).
+1. Durable SSOT: Google Drive tree quality-updates-raw/{YYYY-QN}/ with
+   {YYYY-QN}-raw.zip (full export dest tree) + MANIFEST.md.
+   Dest layout: quarter md, quality-updates-processed/{stem}/,
+   quality-updates-sources/{stem}/; hwp/hwpx = binary + {path}.md sidecar.
+   Scope = source markers (A + linked D/E). No B/C bulk archive. No wiki/.
 
 2. Cursor Automation / Cloud Agent default (no PC Drive sync required):
    - Leave QU_RAW_DEST unset.
    - Run: python scripts/export_quarterly_raw.py <quarter.md> --dest <local-verify-path>
-   - waiting/conflict → failure (exit ≠ 0). D2 Pass = waiting 0.
-   - Then stage to Drive quality-updates-raw/{YYYY-QN}/ via Drive MCP: prefer one zip of sidecars + MANIFEST.md; do not rely on Docs conversion of individual .md files.
-   - Precedent 2026-Q3: https://drive.google.com/drive/folders/1aZNsGYFvKVYiko5d62L1XhQGjt3gYKQN
+   - waiting/conflict/orphan → failure (exit ≠ 0). Pass = waiting 0.
+   - Linked D/E session-folder orphans are failures (do not silently zip them).
+   - On Pass, pack: python scripts/export_quarterly_raw.py <quarter.md> --dest <local-verify-path> --pack-zip <out-dir>
+     → <out-dir>/{YYYY-QN}-raw.zip + MANIFEST.md
+   - Stage those two files to Drive quality-updates-raw/{YYYY-QN}/ via Drive MCP.
+     Do not prefer sidecar-only zips; do not rely on Docs conversion of individual .md.
+   - Precedent folder (re-stage to full-tree after ADE lands): https://drive.google.com/drive/folders/1aZNsGYFvKVYiko5d62L1XhQGjt3gYKQN
    - Do NOT write Obsidian wiki/. Do NOT commit downloads/ or vault raw trees to the PUBLIC git repo.
 
 3. Optional only when a sync/mirror mount actually exists (not preferred for Cloud):
@@ -34,8 +43,9 @@ Raw handoff dest (Quality Updates) — Cloud-only default for Automation:
      python scripts/export_quarterly_raw.py <quarter.md>
      (writes to $QU_RAW_DEST/{YYYY-QN}/; stdout includes "dest …").
    - Or --dest <path> for an exact one-off mirror folder.
+   - --pack-zip still allowed after Pass.
 
-4. PR body: resolved --dest / Drive folder link if uploaded (or QU_RAW_DEST only if a real sync mount was used), sidecar/waiting notes; wiki ingest stays out of QU scope.
+4. PR body: resolved --dest / Drive folder link if uploaded (or QU_RAW_DEST only if a real sync mount was used), waiting/orphan notes; wiki ingest stays out of QU scope.
 ```
 
 ---
@@ -44,6 +54,7 @@ Raw handoff dest (Quality Updates) — Cloud-only default for Automation:
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-02 | Full-tree `{YYYY-QN}-raw.zip` + MANIFEST; `--pack-zip`; D/E orphan = failure ([ADE handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md)) |
 | 2026-12-02 | Automation 기본을 Cloud-only(`--dest` + Drive MCP zip/MANIFEST)로; `QU_RAW_DEST`는 sync/미러가 있을 때만 선택 |
 | 2026-12-01 | 안정축: `QU_RAW_DEST` + `/{YYYY-QN}/`; MCP 업로드는 sync 없을 때 보조 |
 | 2026-12-01 | 초판. Drive `quality-updates-raw/` 정본 + Cloud 스테이징·Q3 zip 선례 |

@@ -475,3 +475,178 @@ def test_same_basename_from_different_folders_does_not_conflict(tmp_path: Path):
     assert (folder / "minutes.pdf").read_bytes() == b"%PDF-A"
     assert (folder / "2026-b__minutes.pdf").read_bytes() == b"%PDF-B"
     assert (folder / "2026-c__minutes.pdf").read_bytes() == b"%PDF-C"
+
+
+def test_linked_sanctions_folder_orphan_is_waiting(tmp_path: Path):
+    root = tmp_path / "repo"
+    session = root / "downloads" / "sanctions" / "2026-증선위-1차"
+    session.mkdir(parents=True)
+    (session / "agenda.pdf").write_bytes(b"%PDF-AGENDA")
+    (session / "decision.pdf").write_bytes(b"%PDF-DECISION")
+    (session / "_state.json").write_text("{}", encoding="utf-8")
+    (session / "README.md").write_text("tracking\n", encoding="utf-8")
+    md = root / "2026-01-01_to_2026-03-31.md"
+    md.write_text(
+        "\n".join(
+            [
+                "### 금융위원회",
+                "#### 제재 의결",
+                "- (26-01-15) [증선위 1차](https://fsc.go.kr/no010101/1)",
+                "    <!-- source: pdf|downloads/sanctions/2026-증선위-1차/agenda.pdf -->",
+                '    !!! note "위원 논의"',
+                "",
+                "        - (의결) 원안",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    dest = tmp_path / "raw"
+    dest.mkdir()
+    result = export_quarter(md, root / "downloads", root / "clips", dest, date(2026, 12, 2), repo_root=root)
+    assert result.exit_code != 0
+    assert any(entry.endswith("decision.pdf") for entry in result.waiting)
+    assert any("decision.pdf" in line for line in result.orphans)
+
+
+def test_no_orphan_when_all_session_attachments_marked(tmp_path: Path):
+    root = tmp_path / "repo"
+    session = root / "downloads" / "sanctions" / "2026-증선위-1차"
+    agenda = session / "agenda"
+    agenda.mkdir(parents=True)
+    (agenda / "staff.pdf").write_bytes(b"%PDF-STAFF")
+    (session / "minutes.hwp").write_bytes(b"HWP")
+    (session / "minutes.hwp.md").write_text("x" * 80 + "\n", encoding="utf-8")
+    (session / "_state.json").write_text("{}", encoding="utf-8")
+    (session / "_failed-downloads.jsonl").write_text("", encoding="utf-8")
+    review = session / "_review"
+    review.mkdir()
+    (review / "note.pdf").write_bytes(b"%PDF-REVIEW")
+    (session / "README.md").write_text("ok\n", encoding="utf-8")
+    (session / ".DS_Store").write_bytes(b"junk")
+    md = root / "2026-01-01_to_2026-03-31.md"
+    md.write_text(
+        "\n".join(
+            [
+                "### 금융위원회",
+                "#### 제재 의결",
+                "- (26-01-15) [증선위 1차](https://fsc.go.kr/no010101/1)",
+                "    <!-- source: pdf|downloads/sanctions/2026-증선위-1차/agenda/staff.pdf -->",
+                "    <!-- source: hwp|downloads/sanctions/2026-증선위-1차/minutes.hwp -->",
+                '    !!! note "위원 논의"',
+                "",
+                "        - (의결) 원안",
+                "",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    dest = tmp_path / "raw"
+    dest.mkdir()
+    result = export_quarter(md, root / "downloads", root / "clips", dest, date(2026, 12, 2), repo_root=root)
+    assert result.exit_code == 0
+    assert result.waiting == []
+    assert result.orphans == []
+
+
+def test_lane_a_downloads_are_not_orphan_scanned(tmp_path: Path):
+    root = tmp_path / "repo"
+    downloads = root / "downloads"
+    downloads.mkdir(parents=True)
+    (downloads / "ifrs.pdf").write_bytes(b"%PDF-1")
+    (downloads / "extra-unmarked.pdf").write_bytes(b"%PDF-EXTRA")
+    md = root / "2026-07-01_to_2026-09-30.md"
+    md.write_text(
+        "- (26-09-11) [보도](https://fsc.go.kr/1)\n"
+        "    <!-- source: pdf|downloads/ifrs.pdf -->\n"
+        '    !!! note "주요 내용"\n\n'
+        "        - 사실\n",
+        encoding="utf-8",
+    )
+    dest = tmp_path / "raw"
+    dest.mkdir()
+    result = export_quarter(md, downloads, root / "clips", dest, date(2026, 12, 2), repo_root=root)
+    assert result.exit_code == 0
+    assert result.waiting == []
+    assert result.orphans == []
+
+
+def test_pack_zip_writes_full_tree_and_manifest(tmp_path: Path, monkeypatch):
+    import zipfile
+
+    import export_quarterly_raw as export_mod
+    from raw_dest import quarter_label_from_stem
+
+    root = tmp_path / "repo"
+    md, downloads = _write_quarter(root)
+    monkeypatch.setattr(export_mod, "_REPO_ROOT", root)
+    dest = tmp_path / "raw-dest"
+    dest.mkdir()
+    out_dir = tmp_path / "pack"
+    code = export_mod.main(
+        [
+            str(md),
+            "--dest",
+            str(dest),
+            "--downloads",
+            str(downloads),
+            "--clips",
+            str(root / "clips"),
+            "--pack-zip",
+            str(out_dir),
+        ]
+    )
+    assert code == 0
+    label = quarter_label_from_stem(md.stem)
+    zip_path = out_dir / f"{label}-raw.zip"
+    manifest = out_dir / "MANIFEST.md"
+    assert zip_path.is_file()
+    assert manifest.is_file()
+    with zipfile.ZipFile(zip_path) as zf:
+        names = set(zf.namelist())
+    stem = md.stem
+    assert f"quality-updates-{stem}.md" in names
+    assert any(name.startswith(f"quality-updates-processed/{stem}/") for name in names)
+    assert f"quality-updates-sources/{stem}/ifrs.pdf" in names
+    assert f"quality-updates-sources/{stem}/ifrs.hwpx" in names
+    assert f"quality-updates-sources/{stem}/ifrs.hwpx.md" in names
+    text = manifest.read_text(encoding="utf-8")
+    assert label in text
+    assert "waiting: 0" in text.lower()
+
+
+def test_pack_zip_refuses_when_waiting(tmp_path: Path, monkeypatch):
+    import export_quarterly_raw as export_mod
+
+    root = tmp_path / "repo"
+    monkeypatch.setattr(export_mod, "_REPO_ROOT", root)
+    session = root / "downloads" / "sanctions" / "2026-증선위-1차"
+    session.mkdir(parents=True)
+    (session / "agenda.pdf").write_bytes(b"%PDF-A")
+    (session / "decision.pdf").write_bytes(b"%PDF-D")
+    md = root / "2026-01-01_to_2026-03-31.md"
+    md.write_text(
+        "- (26-01-15) [증선위](https://fsc.go.kr/1)\n"
+        "    <!-- source: pdf|downloads/sanctions/2026-증선위-1차/agenda.pdf -->\n"
+        '    !!! note "위원 논의"\n\n'
+        "        - (의결) 원안\n",
+        encoding="utf-8",
+    )
+    dest = tmp_path / "raw-dest"
+    dest.mkdir()
+    out_dir = tmp_path / "pack"
+    code = export_mod.main(
+        [
+            str(md),
+            "--dest",
+            str(dest),
+            "--downloads",
+            str(root / "downloads"),
+            "--clips",
+            str(root / "clips"),
+            "--pack-zip",
+            str(out_dir),
+        ]
+    )
+    assert code != 0
+    assert not out_dir.exists() or not any(out_dir.iterdir())
