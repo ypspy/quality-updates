@@ -299,7 +299,8 @@ def _is_ignored_orphan_candidate(path: Path, session_dir: Path, marked: set[Path
     name = path.name
     if name.startswith(".") or name.startswith("_"):
         return True
-    if name.lower() == "readme.md":
+    # record.md is the sanction/meeting ledger, same class as README tracking notes.
+    if name.lower() in {"readme.md", "record.md"}:
         return True
     try:
         relative = path.relative_to(session_dir)

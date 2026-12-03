@@ -523,6 +523,7 @@ def test_no_orphan_when_all_session_attachments_marked(tmp_path: Path):
     review.mkdir()
     (review / "note.pdf").write_bytes(b"%PDF-REVIEW")
     (session / "README.md").write_text("ok\n", encoding="utf-8")
+    (session / "record.md").write_text("# ledger\n", encoding="utf-8")
     (session / ".DS_Store").write_bytes(b"junk")
     md = root / "2026-01-01_to_2026-03-31.md"
     md.write_text(
