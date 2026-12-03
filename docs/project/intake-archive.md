@@ -72,6 +72,8 @@
 
 **대용량 zip 스테이징:** Drive MCP ~750KiB를 넘는 `{YYYY-QN}-raw.zip`은 **rclone**으로 올린다. Cursor Secrets 이름만 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`(값·JSON 본문 금지; temp 파일 0600). 작은 `MANIFEST.md`는 Drive MCP 허용. 대용량 zip에 multipart MCP 비선호. 상세 패턴: [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md).
 
+**rclone 경로 (중첩 금지):** Drive 정본 루트 id는 `1OTzwrjh5bvJHsVrJSX7BILYyENiuluwL`(이름 `quality-updates-raw`). rclone `root_folder_id`를 이 id로 두면 원격은 이미 그 폴더 **안**이다. 스테이징은 `gdrive:{YYYY-QN}/`만 쓰고, `gdrive:quality-updates-raw/…`를 **쓰지 않는다**(→ `quality-updates-raw/quality-updates-raw` 중첩). 같은 이름의 하위 폴더를 새로 만들지 않는다.
+
 **이행기 선례 (2026-Q3 sidecar-only):** HWP sidecar 51건 → `2026-Q3-hwp-sidecars.zip` + `MANIFEST.md` (<https://drive.google.com/drive/folders/1aZNsGYFvKVYiko5d62L1XhQGjt3gYKQN>). ADE 착륙 후 2025-Q4…2026-Q3는 full-tree로 **재스테이징**; 구 sidecar zip은 MANIFEST에 superseded. Automation 기본은 Cloud-first full-tree다.
 
 프롬프트: [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md), [quarterly-automation-prompt.md](quarterly-automation-prompt.md).
@@ -82,6 +84,7 @@
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-03 | §4.1 rclone `root_folder_id`가 정본 id일 때 `gdrive:{YYYY-QN}/`만; `quality-updates-raw` 중첩 금지 |
 | 2026-12-02 | §4.1 대용량 zip → rclone + secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`; MANIFEST는 Drive MCP 허용 |
 | 2026-12-02 | §4.1 full-tree `{YYYY-QN}-raw.zip` + orphan waiting; Q3 sidecar zip은 이행기/superseded |
 | 2026-12-02 | §4.1 Automation 기본을 Cloud-first(`--dest` + zip/MANIFEST)로; `QU_RAW_DEST`는 미러 있을 때만 |
