@@ -55,6 +55,7 @@
 | **E6** | 살아 있는 운영 문서·프롬프트에서 sidecar-only zip 선호를 full-tree로 교체한다: `raw-cloud-handoff-prompt.md`, `quarterly-automation-prompt.md`, `backfill-automation-prompt.md`, `intake-archive.md` §4.1, 분기 가이드 5a·G8 한 줄. |
 | **E7** | 기능 머지 후 운영 재스테이징: **2025-Q4, 2026-Q1, 2026-Q2, 2026-Q3**. 각 폴더에 `{YYYY-QN}-raw.zip` + 갱신 `MANIFEST.md`. 구 `{YYYY-QN}-hwp-sidecars.zip`은 MANIFEST에 superseded로 적고 제거하거나 보관명으로 남긴다(한 분기 폴더에 “정본 zip”은 full-tree 하나만). |
 | **E8** | pytest로 (a) 연결 D/E 폴더 orphan → waiting/비0 (b) orphan 없음 → exit 0 (c) `--pack-zip`(가칭)이 dest 트리를 빠짐없이 묶는지 고정. PR에 dry-run 로그·비밀값 없음. 공개 repo에 바이너리 대량 커밋 없음. |
+| **E9** | **Drive 완결:** export/`--pack-zip` Pass만으로 분기·백필 done이 아니다. Drive `quality-updates-raw/{YYYY-QN}/`(루트 id `1OTzwrjh5bvJHsVrJSX7BILYyENiuluwL`)에 **비empty** `{YYYY-QN}-raw.zip` + `MANIFEST.md`가 있어야 한다. 에이전트는 `rclone lsl` / Drive list 후 `scripts/verify_drive_raw_quarter.py`로 확인한다(G9). 누락·empty → draft PR 금지/Fail. SA `storageQuotaExceeded` → Drive MCP stub + rclone `copyto`(중첩 경로 금지). |
 
 **전제 (유지)**: #210 첨부 전부 수신·완독·요약; D1–D6; sidecar 하드 게이트.
 
@@ -203,4 +204,5 @@ PR 본문: 변경 범위(문서±코드), pytest, waiting/orphan 시나리오, �
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-03 | E9 Drive 완결 게이트(`verify_drive_raw_quarter`); export Pass ≠ done; `storageQuotaExceeded` 우회 |
 | 2026-12-02 | 초판. Approach 1 · A+D+E · full-tree zip · orphan waiting · 2025-Q4…2026-Q3 재스테이징. |

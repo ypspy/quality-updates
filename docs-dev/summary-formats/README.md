@@ -2,7 +2,7 @@
 
 이 디렉터리는 분기 페이지 링크별 `!!! note` / `!!! info` 요약의 **작성·리뷰 Pass/Fail** 기준이다. 모범 전체는 `docs/quality-updates/2026/2026-07-01_to_2026-09-30.md`이나, **SUMMARIZE 세션마다 Q3 전문을 매번 로드하지 않는다.** verbatim 표본은 `.claude/skills/quality-updates-writer/reference/gold-excerpts.md`를 쓰고, 이 파일들은 규칙·리뷰 체크리스트 SSOT다.
 
-**완결성**(백필 누락·큐레이션 누락)은 형식과 별축이다 → [completeness.md](completeness.md).
+**완결성**(백필 누락·큐레이션 누락·Drive 정본 zip+MANIFEST)은 형식과 별축이다 → [completeness.md](completeness.md).
 
 저장소 루트 `docs-dev/`에 두어 MkDocs 사이트에 올리지 않는다. 설계 배경은 [docs/superpowers/specs/2026-11-27-summary-format-dod-design.md](../../docs/superpowers/specs/2026-11-27-summary-format-dod-design.md).
 

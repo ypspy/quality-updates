@@ -57,7 +57,7 @@
 | 3 | 요약 | A | Agent | `quality-updates-writer` SUMMARIZE: 첨부 **완독** 후 요약. `hwp`/`hwpx` 마커는 sidecar 본문으로 완독 (당일 반영된 D·E 공개분 포함) | note 블록 |
 | 4 | nav/index | A | Agent | 갱신일 이후 초안, 자동 머지 없음 | draft PR에 포함 |
 | 5 | 배포 전처리 | A | Agent | `prepare_deploy`, `export_corpus --strict`, 게이트 | CI + corpus · **draft PR** |
-| 5a | 볼트/클라우드 raw 핸드오프 | A | Agent | `export_quarterly_raw.py` (`raw_dest`: `QU_RAW_DEST`→`/{YYYY-QN}/` 또는 `--dest`; [intake-archive §4.1](intake-archive.md), [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md)). 마커 첨부 전부(A+linked D/E). `hwp`/`hwpx` = 바이너리+sidecar. Pass 후 `--pack-zip` → Drive `{YYYY-QN}-raw.zip`+`MANIFEST.md`. 대용량 zip(Drive MCP ~750KiB 초과)은 rclone + Cursor secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`(값 금지); 작은 MANIFEST는 Drive MCP 허용. Linked D/E orphan·`waiting`/`conflict` → 중단 | stdout `dest`/`copied`/… |
+| 5a | 볼트/클라우드 raw 핸드오프 | A | Agent | `export_quarterly_raw.py` (`raw_dest`: `QU_RAW_DEST`→`/{YYYY-QN}/` 또는 `--dest`; [intake-archive §4.1](intake-archive.md), [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md)). 마커 첨부 전부(A+linked D/E). `hwp`/`hwpx` = 바이너리+sidecar. Pass 후 `--pack-zip` → Drive `{YYYY-QN}-raw.zip`+`MANIFEST.md`(비empty). 대용량 zip(Drive MCP ~750KiB 초과)은 rclone + Cursor secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`(값 금지); `storageQuotaExceeded`면 MCP stub 후 rclone `copyto`. 작은 MANIFEST는 Drive MCP 허용. Linked D/E orphan·`waiting`/`conflict` → 중단. **export Pass ≠ done** — Drive 검증(G9)까지 | stdout `dest`/`copied`/… |
 | 5b | 머지·배포 | — | 전문가 | **최종 배포 전 PR 머지 결정만** | Render |
 
 루틴 표 밖(한 줄·링크만): B0000291 **주간**.
@@ -111,8 +111,9 @@
 | G5 | `mkdocs build --strict` | |
 | G6 | `npm run lint:md` | `docs/` 변경 시 |
 | G7 | `python scripts/export_corpus.py --strict` | corpus diff를 PR에 포함 |
-| G8 | `python scripts/export_quarterly_raw.py <분기.md>` (+ Pass 시 `--pack-zip`) | dest 있으면 실복사; 없으면 `--dest`로 검증. Linked D/E orphan·waiting → 중단. Drive 정본 = full-tree `{YYYY-QN}-raw.zip`+MANIFEST ([ADE handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md)). 대용량 zip → rclone(`RCLONE_DRIVE_SERVICE_ACCOUNT_JSON` 이름만); 상세 [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md) |
-| G9 | 전문가 머지 승인 → Render | 필수 칸 = 머지 결정만 |
+| G8 | `python scripts/export_quarterly_raw.py <분기.md>` (+ Pass 시 `--pack-zip`) | dest 있으면 실복사; 없으면 `--dest`로 검증. Linked D/E orphan·waiting → 중단. 로컬 pack만으로는 done이 아님. Drive 정본 = full-tree `{YYYY-QN}-raw.zip`+MANIFEST ([ADE handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md)). 대용량 zip → rclone(`RCLONE_DRIVE_SERVICE_ACCOUNT_JSON` 이름만; 중첩 금지·`storageQuotaExceeded` 우회는 [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md)) |
+| G9 | Drive 완결: `rclone lsl gdrive:{YYYY-QN}/` → `python scripts/verify_drive_raw_quarter.py {YYYY-QN} --listing <file>` | **필수.** `{YYYY-QN}-raw.zip`(size>0) + `MANIFEST.md`(size>0)가 Drive `quality-updates-raw/{YYYY-QN}/`(루트 id `1OTzwrjh5bvJHsVrJSX7BILYyENiuluwL`)에 있어야 한다. 누락·empty → draft PR 금지/Fail. export Pass alone ≠ done ([completeness §6](../../docs-dev/summary-formats/completeness.md)) |
+| G10 | 전문가 머지 승인 → Render | 필수 칸 = 머지 결정만 |
 
 Python 문서·로컬: 3.11–3.12. CI: 3.11.
 
@@ -133,6 +134,9 @@ python scripts/export_corpus.py --strict
 # 볼트/클라우드 raw 핸드오프 (dest 계약: intake-archive §4.1). Cloud는 --dest 검증 후 --pack-zip
 python scripts/export_quarterly_raw.py docs/quality-updates/YYYY/YYYY-MM-DD_to_YYYY-MM-DD.md --dest /tmp/qu-raw-YYYY-QN
 python scripts/export_quarterly_raw.py docs/quality-updates/YYYY/YYYY-MM-DD_to_YYYY-MM-DD.md --dest /tmp/qu-raw-YYYY-QN --pack-zip /tmp/qu-pack-YYYY-QN
+# Drive 스테이징 후 완결 검증 (G9; root_folder_id=1OTzwrjh5bvJHsVrJSX7BILYyENiuluwL → gdrive:{YYYY-QN}/)
+# rclone lsl gdrive:YYYY-QN/ > /tmp/qu-drive-YYYY-QN.lsl
+# python scripts/verify_drive_raw_quarter.py YYYY-QN --listing /tmp/qu-drive-YYYY-QN.lsl
 
 # B — 금감원 질의회신
 python scripts/crawl_fss_replies.py --limit 1
@@ -204,7 +208,7 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 | 기준점 | 초기 `2026-Q3`(골드셋). 첫 **Activate/Test** → `2026-Q2` |
 | 트리거 | UI **PR merged → main**은 플랫폼상 OR라 **아무 main 머지**에도 기동될 수 있다. 실질 필터는 프롬프트 가드: 머지 기동 시 해당 PR에 라벨 **`QUBACKFILL`** 없으면 즉시 종료. 첫 체인은 Manual/Test/Activate(가드 예외). UI label AND는 신뢰하지 말고 끄는 것을 권장 |
 | 프롬프트 정본 | [backfill-automation-prompt.md](backfill-automation-prompt.md) |
-| 산출 | Format·완결성 DoD Pass 후 **draft PR만** (제목 `backfill-YYYY-QN`, 라벨 `QUBACKFILL`). 동시 백필 PR **1건** |
+| 산출 | Format·완결성 DoD(+ Drive §6) Pass · G8–G9 후 **draft PR만** (제목 `backfill-YYYY-QN`, 라벨 `QUBACKFILL`). Drive empty면 PR 금지. 동시 백필 PR **1건** |
 | 한도 | V-249 **X = 2,000,000** 비캐시 Tokens. 소진 시 중단·사용자 보고 |
 | 금지 | 머지, force-push, 비밀값, vault `wiki/` 직접 쓰기, GrokBot, #184·#185 부활 |
 | 전문가 | draft PR 머지 여부만 결정 → **`QUBACKFILL` 유지 머지**가 다음 분기 트리거 |
@@ -242,6 +246,7 @@ Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](..
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-03 | G9 Drive 완결(`verify_drive_raw_quarter`); 전문가 머지 G10. export Pass ≠ done; `storageQuotaExceeded` 우회 문서화 |
 | 2026-12-02 | 5a·G8: 대용량 Drive zip → rclone + Cursor secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON` ([raw-cloud-handoff-prompt](raw-cloud-handoff-prompt.md)) |
 | 2026-12-02 | 5a·G8: full-tree `{YYYY-QN}-raw.zip` + linked D/E orphan waiting ([ADE handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md)) |
 | 2026-12-01 | 백필 Automation: 트리거 OR 전제 → 프롬프트 `QUBACKFILL` 가드. UI label AND 비권장. 첫 실행 Test/Activate |

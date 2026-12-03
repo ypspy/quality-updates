@@ -51,11 +51,36 @@
 
 ---
 
-## 4. 리뷰 사용법
+## 4. Drive 정본 완결 (분기·백필 “done”)
 
-1. 분기·백필 PR에서는 **먼저** 이 문서 §2–§3로 완결성을 본다.
-2. 본문에 남은 요약 링크만 family Format DoD로 넘긴다.
-3. Fail 기록 시 코드(아래)와 링크 날짜·제목을 남긴다. `auto_curate` rule_id·confidence를 근거에 붙인다.
+형식·본문 큐레이션과 **별축**. 운영 SSOT: [intake-archive §4.1](../../docs/project/intake-archive.md) · [raw-cloud-handoff-prompt.md](../../docs/project/raw-cloud-handoff-prompt.md) · 게이트 G9.
+
+**끝난 분기의 Drive SSOT** = 폴더 `quality-updates-raw/{YYYY-QN}/`(루트 id `1OTzwrjh5bvJHsVrJSX7BILYyENiuluwL`)에:
+
+| 검사 항목 | Pass | Fail |
+|-----------|------|------|
+| **`{YYYY-QN}-raw.zip`** | 존재하고 size > 0 (export dest **풀 트리** pack) | 없음·empty·로컬 `--pack-zip`만 있고 Drive에 없음 |
+| **`MANIFEST.md`** | 존재하고 size > 0 | 없음·empty |
+
+**export / `--pack-zip` Pass alone는 done이 아니다.** Drive 스테이징이 빠지거나 empty면 조용한 empty quarter가 된다 → draft PR을 **열지 않거나** Fail.
+
+에이전트 확인:
+
+```bash
+rclone lsl gdrive:{YYYY-QN}/ > /tmp/qu-drive-{YYYY-QN}.lsl
+python scripts/verify_drive_raw_quarter.py {YYYY-QN} --listing /tmp/qu-drive-{YYYY-QN}.lsl
+```
+
+(`root_folder_id`가 정본 id일 때 원격 경로는 `gdrive:{YYYY-QN}/`만 — `quality-updates-raw` 중첩 금지. SA `storageQuotaExceeded` → Drive MCP stub 후 rclone `copyto`.)
+
+---
+
+## 5. 리뷰 사용법
+
+1. 분기·백필 PR에서는 **먼저** 이 문서 §2–§3로 본문 완결성을 본다.
+2. raw/첨부 범위가 있으면 §4 Drive 정본(G9)을 본다. Fail이면 PR을 열지 않는다.
+3. 본문에 남은 요약 링크만 family Format DoD로 넘긴다.
+4. Fail 기록 시 코드(아래)와 링크 날짜·제목을 남긴다. `auto_curate` rule_id·confidence를 근거에 붙인다.
 
 | 코드 | 축 |
 |------|----|
@@ -63,14 +88,15 @@
 | `Completeness·Appendix누락` | 백필 A |
 | `Completeness·기관절누락` | 백필 A |
 | `Completeness·요약누락` | 백필 B |
+| `Completeness·Drive정본누락` | Drive §4 |
 | `Curation·미결정` | 큐레이션 1 |
 | `Curation·본문누락` | 큐레이션 2 |
 | `Curation·분류불일치` | 큐레이션 (no_summary vs summarize) |
 
 ---
 
-## 5. 잔차·주의
+## 6. 잔차·주의
 
 - 골드셋(2026-Q3)도 규칙 프록시와 사람 선별이 어긋나면 `Curation·본문누락`·`분류불일치`가 남을 수 있다. 사람 정본을 뒤집을 때는 소유자 확인 후 규칙을 고친다.
 - 신뢰도 0.75 미만 제안은 Fail에 넣지 않고 리뷰 힌트만 한다.
-- 이 축은 요약 **형식** Fail 목록과 섞지 않는다.
+- 이 축(§2–§3)은 요약 **형식** Fail 목록과 섞지 않는다. Drive §4는 운영 게이트(G9)와 같이 본다.

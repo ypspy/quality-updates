@@ -68,11 +68,13 @@
 
 분기 본문 source 마커 첨부 **전부**를 `quality-updates-sources/{stem}/`에 복사한다. `hwp`/`hwpx`는 바이너리 + `{원본}.md` sidecar. 범위는 레인 **A + 연결된 D·E**. Linked D/E 회차·세션 폴더 orphan → `waiting` → exit ≠ 0. `waiting`/`conflict` → exit ≠ 0.
 
-**Drive 정본 패키지:** `quality-updates-raw/{YYYY-QN}/{YYYY-QN}-raw.zip` (export dest **풀 트리**) + `MANIFEST.md`. CLI: `export_quarterly_raw.py … --dest … --pack-zip <out-dir>`. 스펙: [2026-12-02 ADE Drive handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md).
+**Drive 정본 패키지 (완료 SSOT):** 끝난 분기의 Drive 정본은 `quality-updates-raw/{YYYY-QN}/` 아래 **비어 있지 않은** `{YYYY-QN}-raw.zip`(export dest **풀 트리**) + `MANIFEST.md`다. CLI: `export_quarterly_raw.py … --dest … --pack-zip <out-dir>`. **export/`--pack-zip` Pass만으로는 분기·백필 done이 아니다** — Drive 스테이징·검증까지 끝나야 한다. 스펙: [2026-12-02 ADE Drive handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md).
 
-**대용량 zip 스테이징:** Drive MCP ~750KiB를 넘는 `{YYYY-QN}-raw.zip`은 **rclone**으로 올린다. Cursor Secrets 이름만 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`(값·JSON 본문 금지; temp 파일 0600). 작은 `MANIFEST.md`는 Drive MCP 허용. 대용량 zip에 multipart MCP 비선호. 상세 패턴: [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md).
+**대용량 zip 스테이징:** Drive MCP ~750KiB를 넘는 `{YYYY-QN}-raw.zip`은 **rclone**으로 올린다. Cursor Secrets 이름만 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`(값·JSON 본문 금지; temp 파일 0600). 작은 `MANIFEST.md`는 Drive MCP 허용. 대용량 zip에 multipart MCP 비선호. SA가 `storageQuotaExceeded`로 생성을 거부하면 Drive MCP로 사용자 소유 stub을 만든 뒤 rclone `copyto`로 덮어쓴다(알려진 우회). 상세 패턴: [raw-cloud-handoff-prompt.md](raw-cloud-handoff-prompt.md).
 
 **rclone 경로 (중첩 금지):** Drive 정본 루트 id는 `1OTzwrjh5bvJHsVrJSX7BILYyENiuluwL`(이름 `quality-updates-raw`). rclone `root_folder_id`를 이 id로 두면 원격은 이미 그 폴더 **안**이다. 스테이징은 `gdrive:{YYYY-QN}/`만 쓰고, `gdrive:quality-updates-raw/…`를 **쓰지 않는다**(→ `quality-updates-raw/quality-updates-raw` 중첩). 같은 이름의 하위 폴더를 새로 만들지 않는다.
+
+**Drive 완결 검증 (에이전트 필수):** 스테이징 후 `rclone lsl gdrive:{YYYY-QN}/`(또는 Drive MCP list) → `python scripts/verify_drive_raw_quarter.py {YYYY-QN} --listing <file>`. zip·MANIFEST 누락/empty면 **draft PR을 열지 않거나 Fail**(조용한 empty Drive 분기 금지).
 
 **이행기 선례 (2026-Q3 sidecar-only):** HWP sidecar 51건 → `2026-Q3-hwp-sidecars.zip` + `MANIFEST.md` (<https://drive.google.com/drive/folders/1aZNsGYFvKVYiko5d62L1XhQGjt3gYKQN>). ADE 착륙 후 2025-Q4…2026-Q3는 full-tree로 **재스테이징**; 구 sidecar zip은 MANIFEST에 superseded. Automation 기본은 Cloud-first full-tree다.
 
@@ -84,6 +86,7 @@
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-03 | §4.1 Drive 완결 SSOT·`verify_drive_raw_quarter`; export Pass ≠ done; `storageQuotaExceeded` → MCP stub + `copyto` |
 | 2026-12-03 | §4.1 rclone `root_folder_id`가 정본 id일 때 `gdrive:{YYYY-QN}/`만; `quality-updates-raw` 중첩 금지 |
 | 2026-12-02 | §4.1 대용량 zip → rclone + secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`; MANIFEST는 Drive MCP 허용 |
 | 2026-12-02 | §4.1 full-tree `{YYYY-QN}-raw.zip` + orphan waiting; Q3 sidecar zip은 이행기/superseded |
