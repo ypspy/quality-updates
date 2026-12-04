@@ -12,8 +12,7 @@
 
 | ID | 목표 | 완료 기준 | 상태 | 근거 |
 |----|------|-----------|------|------|
-| T23 | 백필 Automation UI 등록·Activate | 사용자: 새 Automation 등록·Enable 후 **Activate 1회** → `2026-Q2` draft PR. 에이전트는 Enable 안 함 | **ready**(사용자) | T21·T22 done(#213 머지 2026-11-30). 포인터 아직 `2026-Q3`. 가이드 §7.2.1 |
-| T10 | 백필 체인(포인터): 2026-Q3 기준 → 직전 분기부터 2000-Q1 | **분기 한 건씩** draft PR(동시 1). 포인터 [`data/qu-backfill-pointer.txt`](data/qu-backfill-pointer.txt) 읽기 → target=직전 분기 → Format·[완결성](docs-dev/summary-formats/completeness.md) Fail **자체 수정** → 포인터를 target으로 갱신 → draft(`backfill-YYYY-QN`). 사용자 머지 → Automation이 다음 분기. X=2M 비캐시 안 | **ready** | T23 Activate 후 첫 대상 `2026-Q2`. DoD #201–#204. 옛 #184·#185 **폐기** |
+| T10 | 백필 체인(포인터): 2026-Q3 기준 → 직전 분기부터 2000-Q1 | **분기 한 건씩** draft PR(동시 1). 포인터 [`data/qu-backfill-pointer.txt`](data/qu-backfill-pointer.txt) 읽기 → target=직전 분기 → Format·[완결성](docs-dev/summary-formats/completeness.md) Fail **자체 수정** → 포인터를 target으로 갱신 → draft(`backfill-YYYY-QN`). 사용자 머지 → Automation이 다음 분기. X=2M 비캐시 안. **2000-Q1까지 미완** | **ready** | 2026-12-03: main 포인터 `2024-Q4`; [#236](https://github.com/ypspy/quality-updates/pull/236) 머지; 다음 대상 `2024-Q3`; [Backfill Automation](https://cursor.com/automations/43fb5769-ed9a-11f1-a83f-1254d1a6b4db) 런 **RUNNING**. DoD #201–#204. 옛 #184·#185 **폐기** |
 | T11 | 정규 분기 루틴 **첫 실행 검증** | Cursor Automation **Activate** 스케줄에 따라 기동 → 가이드 §3(레인 A–E)·draft PR. 첫 대상은 갱신일 지난 분기(예: 2027-01-05 09:00 KST 이후 2026-Q4). 프롬프트·Enable·Slack·이관은 T13·T15·T16·T20 | **ready** | 사용자 2026-11-27: blocked 아님. Automation Activate가 실행. V-031·V-222(시점)는 실행 조건이지 큐 차단 아님 |
 | T5 | 린트·형식 잔여 (`trailing_dot_host` 등) | 추가 경고 정리. 본문 대량 재작성은 백필 분기 PR(T10) | optional | #197 도구 개선 완료 |
 | T24 | HWP sidecar **M5**: Whale→PDF 운영 폐기 | 소유자 표본 통과 후 살아 있는 문서에서 Whale/`pending_whale` HWP→PDF 루틴 제거. 역사 `docs/project/records/*` 보존 | **optional**(후속) | [sidecar design](docs/superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md) M5·M1–M4 구현 후. Whale 폐기 **실행은 지금 하지 않음** |
@@ -24,6 +23,7 @@
 
 | ID | 목표 | 상태 | 근거 |
 |----|------|------|------|
+| T23 | 백필 Automation UI 등록·Activate | **done** | 2026-12-03: [Backfill Automation](https://cursor.com/automations/43fb5769-ed9a-11f1-a83f-1254d1a6b4db) Activate 후 체인 생산(#225…#236). T21·T22 done(#213) |
 | T21 | 백필 Automation 문서·포인터 | **done** | [#213](https://github.com/ypspy/quality-updates/pull/213) 머지 2026-11-30. 포인터·프롬프트·가이드 §7.2 |
 | T22 | Q3 핸드오버 갭 해소 | **done** | 같은 #213. HANDOVER M2/§6/§12 · 분기 체인·DoD·Fail→draft→머지 정합 |
 | T1–T4 | gitignore·AGENTS·TASKS·HANDOVER 이관 | done | #191·#190 등 |
@@ -58,6 +58,6 @@
 - `summary_bench/`: 이 clone에는 없음. 테스트 의존 없음 → `.gitignore`에 추가(실수 커밋 방지).
 - V-249 1파 한도: **X = 2,000,000 비캐시 Tokens** (AGENTS.md §0).
 - DoD 감사(콘텐츠 미수정): Format Fail ~269 / 완결성 Fail ~1354 (2012–2026 Q3). 해소는 T10 **분기** 체인 PR.
-- 백필 기준점: 포인터 `2026-Q3`(골드셋). 정규 분기 Automation(`a821548c-…`)과 백필 Automation은 분리. 다음 사용자 액션 = T23 Activate → `2026-Q2`.
+- 백필 기준점(골드셋): `2026-Q3`. 라이브 포인터 main=`2024-Q4`(다음 `2024-Q3`). 정규 분기 Automation(`a821548c-…`)과 백필 Automation(`43fb5769-…`, T23 **done**)은 분리.
 - 2026-Q3 골드셋: Format Pass. Completeness 큐레이션 잔차 9는 본문 편입·요약으로 해소(브랜치 `cursor/q3-2026-rewrite-5155`). Raw 핸드오프 D1–D6: 스펙·게이트·pytest Pass. Cloud에서 첨부 재수신·HWP 사이드카·마커 정정 후 `export_quarterly_raw` **D2 waiting=0**(2026-12-01).
 - 작성 Fail → 머지 검토 전 Agent 자체 수정. 독립 리뷰는 Pass/Fail 기록만(AGENTS §6.3).
