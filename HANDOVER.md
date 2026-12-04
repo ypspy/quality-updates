@@ -266,14 +266,14 @@ PR·커밋 봇 식별 규칙(앞방향만): 라벨 `bot:<봇이름>`(클라우�
 | 단계 | 목표 | 완료 기준(명령으로 확인) |
 |---|---|---|
 | M0 이관 기반 | Cursor에서 검증·규칙 문서 정착 | **done** (#191·#192). AGENTS/TASKS, pytest T6, 3.11–3.12 문서 정합 |
-| M1 형식·린트 | 공개 본문 린트·형식 잔여 | `lint_public_body` 도구 개선(#197/T5). 대량 재작성은 M2 |
+| M1 형식·린트 | 공개 본문 린트·형식 잔여 | **done**(T5). 도구 개선(#197). 잔여 본문 `trailing_dot_host` 경고는 백필 체인(M2) |
 | M2 백필 체인 | V-249 해제(X=2M) · T9 폐기 · DoD(T19) | **분기 한 건씩**(T10). 포인터 Q3→Q2→…→2000-Q1. T21 문서·T23 UI Activate |
 | M3 정규 분기 루틴 | Automation Activate로 첫 실행(T11 **ready**) | 가이드·프롬프트 **done** (#193·#195). Enable·Slack·이관(T13·T16·T20). 시점 V-031·V-222는 실행 조건(큐 blocked 아님) |
 | M4 정리 | 머지된 원격 브랜치 정리(승인 후) | PUBLIC 유지는 결정됨. 브랜치 삭제는 별도 승인 |
 
 ## 11. 봇들이 루틴 업무 외에 맡을 수 있었던 후보 작업 (제안, 근거가 있는 것만)
 - Cabbage: `test_kasb_file_proxy_saves_to_configured_downloads_folder` — 해소됨(§7.1, Task 1·plan 2026-11-26); 조사 후보 아님.
-- Cabbage: `trailing_dot_host` 경고 — 도구/허용목록 개선(T5). 본문 대량 수정은 백필 분기 PR(한 건씩·X 안).
+- Cabbage: `trailing_dot_host` 경고 — T5 **done**(도구 #197). 잔여 본문 수정은 백필 분기 PR(한 건씩·X 안).
 - Mint: 2012 배포본 진단(`/workspace/reviews/qu-2012-deployed-diagnosis.md`)을 기준으로 2012 재작성 검수표 — 근거 6.2.
 - Kale: 회계기준자문위원회 50건·품질관리감리 위키 반입 설계 문서(실행은 승인 후) — 근거 `Kale.md` §5.
 - Vegetable: 머지된 원격 브랜치 목록 작성(삭제는 승인 후), 봇 라벨 생성안 — 근거 7절 4·10.
@@ -282,7 +282,7 @@ PR·커밋 봇 식별 규칙(앞방향만): 라벨 `bot:<봇이름>`(클라우�
 1. 백필 Automation 문서 PR 머지(T21) 후, 사용자가 UI 등록·Enable·**Activate 1회** → `2026-Q2` draft(T23). 가이드 §7.2.
 2. 이후 백필은 **분기 한 건씩**·머지 체인·X=2M 안(T10). Format·완결성 DoD Pass → draft → 전문가 머지.
 3. 정규 분기 Automation 프롬프트 UI↔정본 일치 점검(가이드 §7.1, 필요 시만). raw 핸드오프는 루틴 5a·G8(#212).
-4. `lint_public_body` 잔여(T5) — 도구/허용목록.
+4. T5 **done** — 잔여 `trailing_dot_host` 본문 경고는 백필 체인.
 5. `FSS Inspection_Grokbot_MINT/` 처분 결정(T7). (선택) 한도 2차 상향은 전체 2000년대 전에.
 
 ## 이 문서만으로 이어받기 어려운 부분
