@@ -401,7 +401,7 @@ def test_non_minutes_attachments_keep_the_year_mismatch_filter(tmp_path):
     with zipfile.ZipFile(buffer, "w") as archive:
         archive.writestr("2016-제24차 의사록.hwp", b"x")
         archive.writestr("(공개용) 의결 1. 회계법인 감리결과.pdf", b"keep")
-    kept, _, notes = _extract_kept(buffer.getvalue(), 2015)
+    kept, notes = _extract_kept(buffer.getvalue(), 2015)
     assert [name for _, name, _ in kept] == ["(공개용) 의결 1. 회계법인 감리결과.pdf"]
     assert any("2016-제24차" in note for note in notes)
 

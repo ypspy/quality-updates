@@ -2,7 +2,7 @@
 
 **날짜**: 2026-11-11  
 **상태**: 승인됨 (2026-11-12)  
-**개정**: 2026-11-12 오프라인 `--extract-local`, export `--update-pending`, `--sibling-rev`. 수집 경로의 HWP/HWPX는 여전히 `pending_whale`.  
+**개정**: 2026-11-12 오프라인 `--extract-local`, export `--update-pending`, `--sibling-rev`. **2026-12-03 (T24/M5):** Whale→PDF·`pending_whale` PDF 대기 운영 폐기. 현행은 `pending_extract`+sidecar([hwp-markdown-sidecar](2026-12-01-hwp-markdown-sidecar-design.md)). 아래 본문의 `pending_whale`/Whale 문구는 역사 As-Of이며 살아 있는 루틴이 아니다.  
 **범위**: 금융감독원 질의회신 요약 게시판 두 곳을 항목 폴더로 입수해 이 저장소에 보관한다. 사이트에는 게시하지 않는다. 옵시디안은 `item.md`만 `raw/`로 복사한다.
 
 ---
@@ -24,14 +24,14 @@
 
 - 두 게시판을 `board`와 `nttId` 단위로 저장한다.
 - 다시 실행하면 이미 받은 항목은 건너뛴다.
-- PDF 본문은 `pypdf`로 추출한다. 수집 직후 HWP와 HWPX는 원본만 남기고 `pending_whale`이다. 본문은 이후 `--extract-local`이 오프라인으로 뽑고, 실패한 것만 Whale로 둔다.
-- `item.md`만 옵시디안 `raw/`에 복사한다. 기본은 이미 있는 파일을 덮어쓰지 않는다. `--update-pending`일 때만 대상이 `pending_whale`이고 소스가 갱신됐을 때 덮어쓴다.
+- PDF 본문은 `pypdf`로 추출한다. HWP/HWPX는 원본을 남기고 수신·`--extract-local` 직후 sidecar(`fss_hwp_text`)를 쓴다. 추출 대기는 `pending_extract`(구 아카이브 `pending_whale`은 읽기 alias). Whale HWP→PDF는 **운영 폐기**(T24/M5).
+- `item.md`만 옵시디안 `raw/`에 복사한다. 기본은 이미 있는 파일을 덮어쓰지 않는다. `--update-pending`일 때만 대상이 `pending_extract`(또는 구 `pending_whale`)이고 소스가 추출 완료일 때 덮어쓴다. export는 sidecar도 포함한다.
 
 **범위 외**
 
 - B0000134 과거 국제회계기준 Q&A. 목록 밖에 링크가 있어도 요청하지 않는다.
 - 그 밖의 금감원 게시판, 한공회, KASB 게시판
-- 수집 경로에서의 한글 프로그램, LibreOffice, Whale, `hwp5txt` 호출. 오프라인 추출은 `hwp5html`과 HWPX XML만 쓴다.
+- 수집 경로에서의 한글 프로그램, LibreOffice, Whale, `hwp5txt` 호출. 오프라인 추출·sidecar는 `hwp5html`과 HWPX XML(`fss_hwp_text`)만 쓴다.
 - 분기 `crawl.py`, `scripts/crawler/KASB.py`, `scripts/crawler/unified.py`, `scripts/crawler/FSS.py`
 - `docs/quality-updates/`, `quality-updates-writer`, MCP `export_corpus.py`, `data/corpus/`
 - MkDocs nav, `docs/index.md`, 질의회신 본문의 사이트 게시

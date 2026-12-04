@@ -333,7 +333,7 @@ Same pattern as Task 5. Sidecar may be **committed** with C attachments (lane C 
 | M2 export original+sidecar | 3, 5–6 export bits |
 | M3 docs/skill 완독 | 8 |
 | M4 pytest | 1–7, 9 |
-| M5 Whale 폐기 | docs only pointer in 8; execution later |
+| M5 Whale 폐기 | **done** T24 (2026-12-03): live docs/code; records preserved |
 | CLI reconvert | 4 |
 | No extract_hwp / no COM | 1 Global Constraints |
 | Keep HWP binary | 2 drop-policy |

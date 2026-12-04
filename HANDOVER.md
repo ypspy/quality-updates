@@ -211,7 +211,7 @@ PR·커밋 봇 식별 규칙(앞방향만): 라벨 `bot:<봇이름>`(클라우�
 - 제재 원본 969폴더 정본: 박스 `/workspace/qu-collect/downloads/sanctions/`(969폴더·1,709파일·약 451MiB). Kale 복사본 `/workspace/handoff/kale-fsc-sfc-sanctions-969-20261121/`. 저장소에는 없음(`downloads/` gitignore). 랩탑에는 전체 트리 없음(회차 19개만) [확인됨 11/26 그록봇].
 - 2012 배포본 제재 절에 작성 지시·공정 문구가 공개 본문에 남아 있음 [추정: `/workspace/reviews/qu-2012-deployed-diagnosis.md`].
 - 2012 Q1 견본(커밋 안 함) `/workspace/reviews/qu-format-lint/sample-2012q1/` [추정: `Cabbage.md` §4].
-- FSS 질의회신 본문 `pending_whale` 1,179건 재전달 대기 [추정: `Kale.md` §5-6] / Kale 11/24 기준 동일 잔여로 보고 [확인됨 11/26 그록봇: 잔여 목록].
+- FSS 질의회신 `pending_whale` 잔여 목록은 **역사**. Whale HWP→PDF 운영 폐기(T24/M5, 2026-12-03). 현재 추출 대기는 `pending_extract`·sidecar(`fss_hwp_text`). 구 `pending_whale` 상태는 아카이브 읽기 alias만.
 - `record.md` 날짜 오류 6건 [추정: `Kale.md` §5-10].
 - 회계기준자문위원회 50건 위키 미반입, 품질관리감리 위키 미작성 [추정: `Kale.md` §5-4, §5-7] / 그록봇이 11/24 기준 잔여로 재언급 [확인됨 11/26 그록봇].
 
@@ -237,7 +237,7 @@ PR·커밋 봇 식별 규칙(앞방향만): 라벨 `bot:<봇이름>`(클라우�
 
 ## 8. 환경변수(이름만)·외부 서비스·의존성
 - 환경변수(`.env.example`, `handover` 커밋) [확인됨]: `MCP_API_KEY`, `MCP_ALLOWED_HOSTS`, `RENDER_EXTERNAL_HOSTNAME`, `PORT`, `LOG_LEVEL` (`scripts/mcp_server/http.py`), `FLASK_DEBUG`, `QUALITY_UPDATES_EDITOR_FORCE_RELOAD` (`scripts/editor.py`).
-- 외부 서비스: Render(배포) [확인됨: README], GitHub Actions [확인됨], GoatCounter(통계) [추정: `Cabbage.md` §2], 수집 원천 FSC·FSS(`fss.or.kr` B0000291·B0000132·B0000133)·KASB·KICPA 웹사이트 [확인됨: `scripts/crawler/` 파일명], DART(F004 확인, 읽기) [추정: `Mint.md` §5], Naver Whale(HWP 변환 보조, 박스 `/workspace/whale/`) [추정: `Cabbage.md` §5].
+- 외부 서비스: Render(배포) [확인됨: README], GitHub Actions [확인됨], GoatCounter(통계) [추정: `Cabbage.md` §2], 수집 원천 FSC·FSS(`fss.or.kr` B0000291·B0000132·B0000133)·KASB·KICPA 웹사이트 [확인됨: `scripts/crawler/` 파일명], DART(F004 확인, 읽기) [추정: `Mint.md` §5]. Naver Whale HWP→PDF는 **운영 폐기**(T24/M5, 2026-12-03; 역사 `docs/project/records/*`).
 - Python 의존성 `requirements.txt`: `mkdocs==1.6.1`, `mkdocs-material==9.8.0`, `mkdocs-git-revision-date-localized-plugin==1.6.2`, `mkdocs-minify-plugin==0.8.0`, `mkdocs-glightbox==0.5.3`, `flask>=3.1.3`, `requests`, `beautifulsoup4`, `bleach`, `lxml>=6.1.3`, `python-dateutil`, `pyyaml`, `mcp>=1.30.0,<2`, `uvicorn`, `starlette`, `playwright>=1.64.1`, `pytesseract`, `pypdf>=7.1.0`, `openpyxl`, `olefile`, `pyhwp==0.1b15`, `six`, 그 외 `watchdog`, `pillow`, `cairosvg`. 개발: `pytest` 외 [확인됨].
 - Node(`package.json` devDependencies): `markdownlint-cli ^0.50.0`, `nodemon ^3.0.0`, `rimraf ^6.1.3`. CI Node 20 [확인됨].
 
