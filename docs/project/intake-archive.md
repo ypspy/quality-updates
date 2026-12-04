@@ -86,6 +86,7 @@
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-03 | T24/M5: Whale→PDF 운영 폐기. B 레인 상세 스펙 개정 포인터([fss-reply-archive](../superpowers/specs/2026-11-11-fss-reply-archive-design.md)) |
 | 2026-12-03 | §4.1 Drive 완결 SSOT·`verify_drive_raw_quarter`; export Pass ≠ done; `storageQuotaExceeded` → MCP stub + `copyto` |
 | 2026-12-03 | §4.1 rclone `root_folder_id`가 정본 id일 때 `gdrive:{YYYY-QN}/`만; `quality-updates-raw` 중첩 금지 |
 | 2026-12-02 | §4.1 대용량 zip → rclone + secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON`; MANIFEST는 Drive MCP 허용 |

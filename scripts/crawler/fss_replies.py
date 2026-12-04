@@ -1203,7 +1203,7 @@ def _sync_manifest_extract_status(archive: Path, statuses: dict[tuple[str, str],
 
 
 def extract_local(archive: Path, *, timeout: float = 90, hwp_to_html=None) -> dict:
-    """pending_extract(및 구 pending_whale) HWP/HWPX만 로컬 파일에서 sidecar로 추출한다.
+    """pending_extract(레거시 alias pending_whale 포함) HWP/HWPX만 로컬 파일에서 sidecar로 추출한다.
 
     성공 시 sidecar를 쓰고 .hwp 는 hwp_parsed, .hwpx 는 hwpx_parsed. 변환 실패는 failed.
     파일 없음만 pending_extract 를 유지한다. 원본 첨부는 지우거나 옮기지 않는다.
@@ -1331,7 +1331,7 @@ def copy_archive_markdown(
     """item.md와 (기본 경로만) 첨부 쪽 HWP sidecar ``*.hwp.md``/``*.hwpx.md`` 를 dest로 복사한다.
 
     기본은 대상이 있으면 건너뛴다. update_pending 일 때는 대상 extract_status 가
-    pending_extract(또는 구 pending_whale)이고 소스가 더 이상 추출 대기가 아닐 때만 덮어쓴다.
+    pending_extract(레거시 alias pending_whale 포함)이고 소스가 더 이상 추출 대기가 아닐 때만 덮어쓴다.
     대상만 있는 파일은 지우지 않는다.
 
     sibling_rev 가 있으면 ``{board}/{nttId}.{rev}.md`` 와 ``manifest-{rev}.jsonl`` 만

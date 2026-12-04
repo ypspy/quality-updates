@@ -62,7 +62,7 @@
 
 루틴 표 밖(한 줄·링크만): B0000291 **주간**.
 
-**첨부 완성 요건 (레인 A–E):** 모든 첨부 수신 → 끝까지 읽기 → 요약. `.hwp`/`.hwpx`는 수신 직후 `fss_hwp_text` 기반 sidecar(`…/name.hwp.md` 등)가 있어야 하며, sidecar 생성 실패(exit ≠ 0)면 요약·export로 넘기지 않는다. 완독은 sidecar 본문(마커 경로 + `.md`). 일부만 받거나 일부만 읽고 요약하지 않는다. 계약: [HWP 마크다운 sidecar](../superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md).
+**첨부 완성 요건 (레인 A–E):** 모든 첨부 수신 → 끝까지 읽기 → 요약. `.hwp`/`.hwpx`는 수신 직후 `fss_hwp_text` 기반 sidecar(`…/name.hwp.md` 등)가 있어야 하며, sidecar 생성 실패(exit ≠ 0)면 요약·export로 넘기지 않는다. 완독은 sidecar 본문(마커 경로 + `.md`). Whale HWP→PDF·`pending_whale` PDF 대기는 **운영 폐기**(T24/M5). 일부만 받거나 일부만 읽고 요약하지 않는다. 계약: [HWP 마크다운 sidecar](../superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md).
 
 ### 3.2 D·E 타이밍
 
@@ -242,15 +242,16 @@ Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](..
 | [quarterly-automation-docs](../superpowers/specs/2026-11-27-quarterly-automation-docs-design.md) | Automation 문서·V-249 전체 해제 목표 |
 | [quarterly-raw-handoff](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md) | 볼트 raw 핸드오프 DoD (D1–D6) |
 | [ade-drive-handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md) | A+D+E Drive full-tree zip · orphan waiting (E1–E8) |
-| [hwp-markdown-sidecar](../superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md) | HWP/HWPX sidecar 완독·export 계약 (M1–M3) |
+| [hwp-markdown-sidecar](../superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md) | HWP/HWPX sidecar 완독·export 계약 (M1–M5). Whale→PDF 운영 경로 **폐기**(T24) |
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-03 | T24/M5: Whale→PDF·`pending_whale` HWP→PDF 운영 경로 폐기. 완독·export는 sidecar만. 역사 `docs/project/records/*` 보존 |
 | 2026-12-03 | G9 Drive 완결(`verify_drive_raw_quarter`); 전문가 머지 G10. export Pass ≠ done; `storageQuotaExceeded` 우회 문서화 |
 | 2026-12-02 | 5a·G8: 대용량 Drive zip → rclone + Cursor secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON` ([raw-cloud-handoff-prompt](raw-cloud-handoff-prompt.md)) |
 | 2026-12-02 | 5a·G8: full-tree `{YYYY-QN}-raw.zip` + linked D/E orphan waiting ([ADE handoff](../superpowers/specs/2026-12-02-ade-drive-handoff-design.md)) |
 | 2026-12-01 | 백필 Automation: 트리거 OR 전제 → 프롬프트 `QUBACKFILL` 가드. UI label AND 비권장. 첫 실행 Test/Activate |
-| 2026-12-01 | HWP/HWPX: 수신 직후 sidecar·완독=sidecar·export 원본+sidecar. `convert_hwp_sidecars.py`. M5 Whale→PDF 폐기는 후속(T24) |
+| 2026-12-01 | HWP/HWPX: 수신 직후 sidecar·완독=sidecar·export 원본+sidecar. `convert_hwp_sidecars.py` |
 | 2026-11-30 | 백필 Automation 체인(A+1): 포인터·§7.2·별도 프롬프트. Q3 기준점 → Activate로 Q2 |
 | 2026-11-30 | 볼트 raw 핸드오프를 루틴 5a·G8로 승격 ([handoff 스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md)) |
 | 2026-11-29 | 레인 A–E 첨부: 전부 수신·완독·요약. `fetch_attachments`를 체크리스트·명령에 명시 |

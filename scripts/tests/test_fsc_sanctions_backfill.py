@@ -128,7 +128,7 @@ def test_decision_key_covers_backfill_titles():
 def test_market_disruption_files_are_not_kept():
     from attach_sanction_minutes import audit_zip_entries
 
-    kept, _whale = audit_zip_entries(
+    kept = audit_zip_entries(
         [
             "(의결서) 의결 12. 시장질서교란 조사·감리결과.pdf",
             "(공개용) 의결 1. 회계법인 감리결과 조치안.pdf",
@@ -198,7 +198,7 @@ def test_extract_kept_drops_files_select_named_files_keeps():
         for name, payload in files:
             archive.writestr(name, payload)
     selected, select_notes = select_named_files(2008, files)
-    extracted, whale, extract_notes = _extract_kept(buffer.getvalue(), 2008)
+    extracted, extract_notes = _extract_kept(buffer.getvalue(), 2008)
     assert [name for name, _payload in selected] == [
         "(공개용) 의결 1. 회계법인 감리결과.pdf",
         "의결 1.pdf",
@@ -208,7 +208,6 @@ def test_extract_kept_drops_files_select_named_files_keeps():
     assert [(kind, name) for kind, name, _payload in extracted] == [
         ("agenda", "(공개용) 의결 1. 회계법인 감리결과.pdf"),
     ]
-    assert whale == []
     assert any("2009-제18차" in note for note in select_notes)
     assert any("2009-제18차" in note for note in extract_notes)
     assert any("사본" in note for note in select_notes)
@@ -730,7 +729,7 @@ def test_extract_kept_keeps_amounts_and_spans_that_are_not_years():
         archive.writestr("(공개용) 최근 10년 감리결과.pdf", b"keep-span")
         archive.writestr("(의결서) 2000억 과징금 감리결과.pdf", b"keep-amount")
         archive.writestr("2009-제18차 금융위 의사록(홈).hwp", b"drop-year")
-    kept, _whale, notes = _extract_kept(buffer.getvalue(), 2008)
+    kept, notes = _extract_kept(buffer.getvalue(), 2008)
     names = [name for _kind, name, _payload in kept]
     assert "(공개용) 최근 10년 감리결과.pdf" in names
     assert "(의결서) 2000억 과징금 감리결과.pdf" in names

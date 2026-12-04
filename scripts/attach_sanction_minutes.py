@@ -1168,7 +1168,7 @@ def classify_zip_entry(name: str) -> str | None:
     return None
 
 
-def audit_zip_entries(names: list[str]) -> tuple[list[AgendaFile], list[str]]:
+def audit_zip_entries(names: list[str]) -> list[AgendaFile]:
     kept: list[AgendaFile] = []
     for name in names:
         kind = classify_zip_entry(name)
@@ -1176,7 +1176,7 @@ def audit_zip_entries(names: list[str]) -> tuple[list[AgendaFile], list[str]]:
             kept.append(
                 AgendaFile(name, kind, parse_agenda_number(name), is_masked_label(name))
             )
-    return kept, []
+    return kept
 
 
 def _without_discussion(block: str) -> str:
@@ -1499,8 +1499,7 @@ def _record_text(
 def _extract_kept(
     data: bytes,
     meeting_year: int | None = None,
-) -> tuple[list[tuple[str, str, bytes]], list[str], list[str]]:
-    whale: list[str] = []
+) -> tuple[list[tuple[str, str, bytes]], list[str]]:
     notes: list[str] = []
     with zipfile.ZipFile(io.BytesIO(data)) as archive:
         named: list[tuple[zipfile.ZipInfo, str]] = []
@@ -1512,7 +1511,7 @@ def _extract_kept(
                 notes.append(f"year-mismatch {name}")
                 continue
             named.append((info, name))
-        classified, whale = audit_zip_entries([name for _info, name in named])
+        classified = audit_zip_entries([name for _info, name in named])
         by_name = {item.filename: item for item in classified}
         payloads: list[tuple[str, str, bytes]] = []
         for info, name in named:
@@ -1522,7 +1521,7 @@ def _extract_kept(
             payloads.append((item.kind, _safe_filename(name), archive.read(info)))
         payloads, dedup_notes = dedupe_payloads(payloads)
         notes.extend(dedup_notes)
-    return payloads, whale, notes
+    return payloads, notes
 
 
 def _resolution_keys(text: str) -> dict[tuple[int, str, str, int], str]:
@@ -1543,7 +1542,6 @@ def _apply_agendas(text, posts, download, downloads: Path, written: list[Path], 
         page_url, extra_pages, zip_urls = meeting_source_urls(group)
         agendas: list[AgendaFile] = []
         payloads: list[tuple[str, str, bytes]] = []
-        whale: list[str] = []
         for url in zip_urls:
             if url in seen_zip:
                 continue
@@ -1552,15 +1550,14 @@ def _apply_agendas(text, posts, download, downloads: Path, written: list[Path], 
             try:
                 download(url, temporary)
                 data = temporary.read_bytes()
-                extracted, zip_whale, notes = _extract_kept(data, key[0])
+                extracted, notes = _extract_kept(data, key[0])
                 report.extend(notes)
             except zipfile.BadZipFile:
                 report.append(f"zip-invalid {key[0]} {key[1]} {key[2]} {key[3]}")
-                extracted, zip_whale = [], []
+                extracted = []
             finally:
                 if temporary.is_file():
                     temporary.unlink()
-            whale.extend(zip_whale)
             for kind, filename, payload in extracted:
                 agendas.append(
                     AgendaFile(filename, kind, parse_agenda_number(filename), is_masked_label(filename))
@@ -2286,15 +2283,14 @@ def run_backfill(
                         wrote = True
                         continue
                     try:
-                        extracted, zip_whale, notes = _extract_kept(temporary.read_bytes(), zip_key[0])
+                        extracted, notes = _extract_kept(temporary.read_bytes(), zip_key[0])
                     except zipfile.BadZipFile:
                         report.append(f"zip-invalid {key[0]} {key[1]} {key[2]} {key[3]}")
-                        extracted, zip_whale, notes = [], [], []
+                        extracted, notes = [], []
                     finally:
                         if temporary.is_file():
                             temporary.unlink()
                     report.extend(notes)
-                    del zip_whale
                     for kind, filename, payload in extracted:
                         dest = _bundle_file(folder, kind, filename)
                         if dest.is_file():

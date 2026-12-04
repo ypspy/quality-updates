@@ -22,7 +22,7 @@ HWP/HWPX 첨부 원본(바이너리)은 유지한 채, **같은 경로의 마크
 | 항목 | 선택 |
 |------|------|
 | 목적 | 요약 완독 + vault 인제스트 (둘 다) |
-| Whale→PDF | MD 도입 후 표본 검증 → 폐기 (병행 과도기) |
+| Whale→PDF | **폐기**(T24/M5, 사용자 승인 2026-12-03). 완독·export는 sidecar만 |
 | 범위 | 레인 **A–E** 전부 (수신 직후) |
 | 엔진 | **`fss_hwp_text`만** (`hwp5html`→MD / HWPX XML→MD) |
 | 제외 엔진 | `extract_hwp.py`, `pyhwpx`/한/글 COM, 별도 변환 워커, 유료 SaaS |
@@ -98,12 +98,12 @@ downloads/
 
 ---
 
-## Whale / pending_whale (과도기)
+## Whale / pending_whale — **폐기** (M5 / T24)
 
-1. sidecar 하드 게이트를 A–E에 도입한다.  
-2. B에서 sidecar Pass인 건은 `pending_whale`(PDF 대기)에서 제외하도록 상태·문서를 맞춘다.  
-3. 소유자가 지정한 표본(최소: 표 포함 첨부 3건 + 의사록·안건형 HWP 2건)으로 MD 요약·vault 읽기 품질을 확인한 뒤, 살아 있는 운영 문서에서 Whale HWP→PDF 루틴을 제거한다.  
-4. 역사 기록(`docs/project/records/*`)은 보존한다.
+1. sidecar 하드 게이트는 A–E에 도입됨 (M1–M4).  
+2. 신규·운영 경로의 HWP/HWPX 추출 대기는 `pending_extract`(+sidecar). 구 아카이브의 `pending_whale`은 **읽기 alias**만 (`pending_extract`와 동일 취급).  
+3. 사용자(Yoon Seok Seong) 2026-12-03: Whale disposal OK → 살아 있는 운영 문서·코드에서 Whale HWP→PDF / `pending_whale` PDF 대기 루틴 **제거**.  
+4. 역사 기록(`docs/project/records/*`)은 보존한다. 정규 분기·백필은 Whale 브라우저·박스 `/workspace/whale/`를 호출하지 않는다.
 
 ---
 
@@ -143,7 +143,7 @@ downloads/
 2. A (`fetch_attachments` + export) 하드 게이트  
 3. B·C 수집/export  
 4. D·E 수집 훅  
-5. 표본 리뷰 후 Whale/`pending_whale` 축소·폐기 문서화  
+5. ~~표본 리뷰 후 Whale/`pending_whale` 축소·폐기 문서화~~ → **완료**(T24, 2026-12-03)
 
 ---
 
@@ -155,7 +155,7 @@ downloads/
 | **M2** | 분기 export가 hwp/hwpx source의 원본+sidecar를 vault로 복사; 누락 시 비0 |
 | **M3** | 요약 완독 계약이 sidecar를 가리키도록 가이드·스킬·프롬프트에 반영 |
 | **M4** | pytest + 표본 dry-run 로그; 비밀값 없음 |
-| **M5** (후속) | 합의 표본 통과 후 Whale→PDF 운영 경로 폐기 문서화 |
+| **M5** | Whale→PDF 운영 경로 폐기 문서화·살아 있는 문서/코드 정리 (**done** T24, 2026-12-03) |
 
 ---
 
@@ -163,4 +163,5 @@ downloads/
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-03 | M5: Whale→PDF / `pending_whale` PDF 대기 운영 폐기(T24). 사용자 승인. records 보존. |
 | 2026-12-01 | 초판. 브레인스토밍: 목적 C, 범위 A–E, 엔진 fss_hwp_text, sidecar+export, 하드 실패, COM 워커 제외. |

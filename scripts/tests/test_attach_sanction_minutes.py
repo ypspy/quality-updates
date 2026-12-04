@@ -614,7 +614,7 @@ def test_zip_listing_keeps_only_audit_agenda_and_decision_pdfs():
         "(공개용) 의결 336. 가상자산 불공정거래 조사결과.hwp",
         "readme.txt",
     ]
-    kept, whale = audit_zip_entries(names)
+    kept = audit_zip_entries(names)
     kept_names = [item.filename for item in kept]
     assert "(공개용) 의결 251. 선진회계법인의 중요한 감사절차 위반혐의에 대한 감리결과 조치안.pdf" in kept_names
     assert "(의결서) 의결 251. 선진회계법인의 중요한 감사절차 위반혐의에 대한 감리결과 조치안.pdf" in kept_names
@@ -628,7 +628,6 @@ def test_zip_listing_keeps_only_audit_agenda_and_decision_pdfs():
     assert not any("불공정거래" in name for name in kept_names)
     assert any(name.endswith(".hwp") for name in kept_names)
     assert "(공개용) 의결 190. 위탁감리결과 조치안.hwp" in kept_names
-    assert whale == []
 
 
 def test_unfair_trading_and_rule_amendments_are_not_audit_files():
@@ -643,11 +642,10 @@ def test_unfair_trading_and_rule_amendments_are_not_audit_files():
         "(공개용) 의결 249. 재무제표 제출의무 위반혐의 등에 대한 조사결과 조치안.pdf",
         "(공개용) 의결 215. 대주회계법인의 감리결과 조치안.pdf",
     ]
-    kept, whale = audit_zip_entries(names)
+    kept = audit_zip_entries(names)
     kept_names = [item.filename for item in kept]
     assert any("249" in name for name in kept_names)
     assert any("215" in name for name in kept_names)
-    assert whale == []
     for token in ("불공정거래", "시세조종", "미공개정보", "214", "시장동향"):
         assert not any(token in name for name in kept_names)
 

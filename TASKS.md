@@ -14,7 +14,6 @@
 |----|------|-----------|------|------|
 | T11 | 정규 분기 루틴 **첫 실행 검증** | Cursor Automation **Activate** 스케줄에 따라 기동 → 가이드 §3(레인 A–E)·draft PR. 첫 대상은 갱신일 지난 분기(예: 2027-01-05 09:00 KST 이후 2026-Q4). 프롬프트·Enable·Slack·이관은 T13·T15·T16·T20 | **ready** | 사용자 2026-11-27: blocked 아님. Automation Activate가 실행. V-031·V-222(시점)는 실행 조건이지 큐 차단 아님 |
 | T5 | 린트·형식 잔여 (`trailing_dot_host` 등) | 추가 경고 정리. 본문 대량 재작성은 백필 분기 PR(T10) | optional | #197 도구 개선 완료 |
-| T24 | HWP sidecar **M5**: Whale→PDF 운영 폐기 | 소유자 표본 통과 후 살아 있는 문서에서 Whale/`pending_whale` HWP→PDF 루틴 제거. 역사 `docs/project/records/*` 보존 | **optional**(후속) | [sidecar design](docs/superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md) M5·M1–M4 구현 후. Whale 폐기 **실행은 지금 하지 않음** |
 
 ---
 
@@ -22,6 +21,7 @@
 
 | ID | 목표 | 상태 | 근거 |
 |----|------|------|------|
+| T24 | HWP sidecar **M5**: Whale→PDF 운영 폐기 | **done** | 사용자(Yoon Seok Seong) 2026-12-03: Whale disposal OK. 살아 있는 운영 문서·코드에서 Whale/`pending_whale` HWP→PDF 루틴 제거. 역사 `docs/project/records/*` 보존. [sidecar design](docs/superpowers/specs/2026-12-01-hwp-markdown-sidecar-design.md) M5 |
 | T10 | 백필 체인(포인터) 운영 이관 | **done** | 사용자 2026-12-03: 체인 정상 → 큐 종료. [Backfill Automation](https://cursor.com/automations/43fb5769-ed9a-11f1-a83f-1254d1a6b4db)이 포인터 체인 계속 소유(#225…#236; main `2024-Q4`→다음 `2024-Q3`) |
 | T23 | 백필 Automation UI 등록·Activate | **done** | 2026-12-03: [Backfill Automation](https://cursor.com/automations/43fb5769-ed9a-11f1-a83f-1254d1a6b4db) Activate 후 체인 생산(#225…#236). T21·T22 done(#213) |
 | T21 | 백필 Automation 문서·포인터 | **done** | [#213](https://github.com/ypspy/quality-updates/pull/213) 머지 2026-11-30. 포인터·프롬프트·가이드 §7.2 |
