@@ -171,7 +171,7 @@ def test_2024_sanction_box_order():
     assert len(items) == 26
     for path, item in items:
         boxes = item["boxes"]
-        assert len(boxes) == 3, (path.name, item["title_line"], boxes)
+        assert len(boxes) >= 3, (path.name, item["title_line"], boxes)
         assert boxes[0][0] == "note" and boxes[0][1] in MEASURE_TITLES, (
             path.name,
             item["title_line"],
@@ -179,6 +179,12 @@ def test_2024_sanction_box_order():
         )
         assert boxes[1] == ("info", "안건 분석", boxes[1][2])
         assert boxes[2][0] == "note" and boxes[2][1] == "위원 논의"
+        for extra in boxes[3:]:
+            assert extra[0] == "info" and extra[1] == "안건 분석", (
+                path.name,
+                item["title_line"],
+                extra,
+            )
 
 
 def test_2024_table_hashes_match_move_baseline():
@@ -189,11 +195,15 @@ def test_2024_table_hashes_match_move_baseline():
 
 
 def test_2024_discussion_is_empty():
-    # 출처 주석은 제목과 첫 상자 사이에 있어 위원 논의 본문에는 들어가지 않는다.
+    # Q1–Q3는 아직 빈 위원 논의다. Q4는 의사록으로 채운다.
+    # 출처 주석은 제목과 첫 상자 사이에 있어 Q1–Q3 본문에는 들어가지 않는다.
     for path, item in all_items():
         body = item["body_by_box"]["위원 논의"]
         text = "\n".join(body).strip()
-        assert text == "", (path.name, item["title_line"], text)
+        if path.name.startswith("2024-10-01"):
+            assert text.startswith("- (출처)"), (path.name, item["title_line"], text[:80])
+        else:
+            assert text == "", (path.name, item["title_line"], text)
 
 
 def test_2024_minutes_source_paths_locked():
