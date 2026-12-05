@@ -195,15 +195,11 @@ def test_2024_table_hashes_match_move_baseline():
 
 
 def test_2024_discussion_is_empty():
-    # Q1만 아직 빈 위원 논의다. Q2–Q4는 의사록으로 채운다.
-    # 출처 주석은 제목과 첫 상자 사이에 있어 Q1 본문에는 들어가지 않는다.
+    # Q1–Q4 위원 논의는 의사록 출처 불릿으로 시작한다.
     for path, item in all_items():
         body = item["body_by_box"]["위원 논의"]
         text = "\n".join(body).strip()
-        if path.name.startswith(("2024-04-01", "2024-07-01", "2024-10-01")):
-            assert text.startswith("- (출처)"), (path.name, item["title_line"], text[:80])
-        else:
-            assert text == "", (path.name, item["title_line"], text)
+        assert text.startswith("- (출처)"), (path.name, item["title_line"], text[:80])
 
 
 def test_2024_minutes_source_paths_locked():
