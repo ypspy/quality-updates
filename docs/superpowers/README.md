@@ -12,6 +12,7 @@ Agent 진입·프롬프트: [AGENTS.md](../../AGENTS.md)
 
 | 날짜 | 파일 | 요약 |
 |------|------|------|
+| 2026-12-07 | [sanction-section-ratchet-design.md](specs/2026-12-07-sanction-section-ratchet-design.md) | 제재 의결 절 기준선(초기 2024-Q1). 금융위 조사·감리결과는 제재 의결 + 안건 분석·위원 논의 |
 | 2026-12-02 | [ade-drive-handoff-design.md](specs/2026-12-02-ade-drive-handoff-design.md) | A+D+E Drive full-tree zip(+MANIFEST); export_quarterly_raw 확장; D/E orphan waiting; 2025-Q4…2026-Q3 재스테이징 |
 | 2026-12-01 | [hwp-markdown-sidecar-design.md](specs/2026-12-01-hwp-markdown-sidecar-design.md) | HWP/HWPX → 마크다운 sidecar (레인 A–E); 완독·export 하드 게이트 |
 | 2026-11-30 | [quarterly-raw-handoff-design.md](specs/2026-11-30-quarterly-raw-handoff-design.md) | 분기 요약 → vault/Drive raw 핸드오프 DoD (D1–D6) |

@@ -209,6 +209,7 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 | 트리거 | UI **PR merged → main**은 플랫폼상 OR라 **아무 main 머지**에도 기동될 수 있다. 실질 필터는 프롬프트 가드: 머지 기동 시 해당 PR에 라벨 **`QUBACKFILL`** 없으면 즉시 종료. 첫 체인은 Manual/Test/Activate(가드 예외). UI label AND는 신뢰하지 말고 끄는 것을 권장 |
 | 프롬프트 정본 | [backfill-automation-prompt.md](backfill-automation-prompt.md) |
 | 산출 | Format·완결성 DoD(+ Drive §6) Pass · G8–G9 후 **draft PR만** (제목 `backfill-YYYY-QN`, 라벨 `QUBACKFILL`). Drive empty면 PR 금지. 동시 백필 PR **1건** |
+| 제재 절 기준선 | [`data/qu-sanction-section-from.txt`](../../data/qu-sanction-section-from.txt) 한 줄 `YYYY-QN`. 그 분기 이상의 금융위 제목 중 `조사·감리결과`와 `사업보고서` 또는 `감사보고서`가 함께 있으면 `제재 의결`에 두고 안건 분석·위원 논의를 채운다. 내부회계 과태료처럼 그 단어가 없는 보도는 보도자료에 둔다. 2023년 페이지처럼 그 절이 없는 형태는 목표가 아니다. 기준선은 대상 분기부터 현재 기준선까지 통과할 때만 대상 분기로 내린다. 사이에 실패 분기가 있으면 PR을 열지 않고 포인터를 옮기지 않으며, 실패 분기를 보고하고 끝낸다 |
 | 한도 | V-249 **X = 2,000,000** 비캐시 Tokens. 소진 시 중단·사용자 보고 |
 | 금지 | 머지, force-push, 비밀값, vault `wiki/` 직접 쓰기, GrokBot, #184·#185 부활 |
 | 전문가 | draft PR 머지 여부만 결정 → **`QUBACKFILL` 유지 머지**가 다음 분기 트리거 |
@@ -246,6 +247,7 @@ Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](..
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-07 | 백필 제재 절 기준선 `data/qu-sanction-section-from.txt`(초기 `2024-Q1`). 금융위 `조사·감리결과`는 `제재 의결` + 안건 분석·위원 논의. 사이에 실패 분기가 있으면 기준선·포인터를 내리지 않음 |
 | 2026-12-03 | T24/M5: Whale→PDF·`pending_whale` HWP→PDF 운영 경로 폐기. 완독·export는 sidecar만. 역사 `docs/project/records/*` 보존 |
 | 2026-12-03 | G9 Drive 완결(`verify_drive_raw_quarter`); 전문가 머지 G10. export Pass ≠ done; `storageQuotaExceeded` 우회 문서화 |
 | 2026-12-02 | 5a·G8: 대용량 Drive zip → rclone + Cursor secret 이름 `RCLONE_DRIVE_SERVICE_ACCOUNT_JSON` ([raw-cloud-handoff-prompt](raw-cloud-handoff-prompt.md)) |

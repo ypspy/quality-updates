@@ -1403,6 +1403,176 @@ def validate_minutes_sources(lines: list[str], path: Path) -> list[ValidationErr
     return errors
 
 
+_CUTOFF_TEXT = re.compile(r"^(\d{4})-Q([1-4])$")
+_MARKDOWN_HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
+_BODY_DATE_LINK = re.compile(r"^- \(\d{2}-\d{2}-\d{2}\) \[(?P<title>.*)\]\([^)]*\)")
+_UNPUBLISHED_ITEM = re.compile(r"^- 분기중 미보도 항목\s*$")
+_AGENDA_BOX_ANY = re.compile(r'^\s*!!! info "안건 분석"\s*$')
+_DISCUSSION_BOX_ANY = re.compile(r'^\s*!!! note "위원 논의"\s*$')
+_APPENDIX_HEADING = re.compile(r"^## Appendix\b")
+_SANCTION_PRESS_MARK = "조사·감리결과"
+
+
+def _is_sanction_press_title(title: str) -> bool:
+    """사업보고서·감사보고서 조사·감리 조치. 내부회계 과태료 보도는 보도자료에 둔다."""
+    if _SANCTION_PRESS_MARK not in title:
+        return False
+    return "사업보고서" in title or "감사보고서" in title
+
+
+def sanction_section_cutoff_file(repo_root: Path | None = None) -> Path:
+    root = repo_root if repo_root is not None else Path(__file__).resolve().parent.parent
+    return root / "data" / "qu-sanction-section-from.txt"
+
+
+def load_sanction_section_cutoff(path: Path) -> tuple[int, int]:
+    """기준선 파일의 (연, 분기). 없거나 YYYY-QN 한 줄이 아니면 ValueError."""
+    try:
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(
+            "data/qu-sanction-section-from.txt 를 읽을 수 없습니다. YYYY-QN 한 줄이어야 합니다."
+        ) from exc
+    matched = _CUTOFF_TEXT.fullmatch(text.strip())
+    if matched is None:
+        raise ValueError("data/qu-sanction-section-from.txt 는 YYYY-QN 한 줄이어야 합니다.")
+    return int(matched.group(1)), int(matched.group(2))
+
+
+def quarter_key_from_filename(path: Path) -> tuple[int, int] | None:
+    bounds = filename_bounds(path.name)
+    if bounds is None or bounds[1].value is None:
+        return None
+    end = bounds[1].value
+    return end.year, (end.month - 1) // 3 + 1
+
+
+def _heading_title(line: str) -> tuple[int, str] | None:
+    matched = _MARKDOWN_HEADING.match(line)
+    if matched is None:
+        return None
+    return len(matched.group(1)), matched.group(2)
+
+
+def _span_has_boxes(lines: list[str], start: int) -> tuple[bool, bool]:
+    """다음 날짜 링크·미보도·제목 전까지 안건 분석·위원 논의 상자 유무."""
+    has_agenda = False
+    has_discussion = False
+    index = start
+    while index < len(lines):
+        line = lines[index]
+        if (
+            _APPENDIX_HEADING.match(line)
+            or _heading_title(line) is not None
+            or _BODY_DATE_LINK.match(line)
+            or _UNPUBLISHED_ITEM.match(line)
+        ):
+            break
+        if _AGENDA_BOX_ANY.match(line):
+            has_agenda = True
+        if _DISCUSSION_BOX_ANY.match(line):
+            has_discussion = True
+        index += 1
+    return has_agenda, has_discussion
+
+
+def _unpublished_has_agenda(lines: list[str], start: int) -> bool:
+    index = start
+    while index < len(lines):
+        line = lines[index]
+        if _APPENDIX_HEADING.match(line) or _heading_title(line) is not None:
+            break
+        if _AGENDA_BOX_ANY.match(line):
+            return True
+        index += 1
+    return False
+
+
+def sanction_section_errors(lines: list[str]) -> list[ValidationError]:
+    """금융위 본문의 제재 의결 배치. Appendix와 다른 기관은 보지 않는다."""
+    errors: list[ValidationError] = []
+    agency: str | None = None
+    section: str | None = None
+    for index, line in enumerate(lines):
+        if _APPENDIX_HEADING.match(line):
+            break
+        heading = _heading_title(line)
+        if heading is not None:
+            level, title = heading
+            if level <= 2:
+                agency = None
+                section = None
+            elif level == 3:
+                agency = title
+                section = None
+            elif level == 4:
+                section = title
+            continue
+        if agency != "금융위원회":
+            continue
+        if section == "보도자료":
+            matched = _BODY_DATE_LINK.match(line)
+            if matched and _is_sanction_press_title(matched.group("title")):
+                errors.append(
+                    ValidationError(
+                        index + 1,
+                        "SANCTION_IN_PRESS",
+                        "금융위 조사·감리결과 링크는 제재 의결 절에 있어야 합니다.",
+                        "error",
+                    )
+                )
+            continue
+        if section != "제재 의결":
+            continue
+        if _BODY_DATE_LINK.match(line):
+            has_agenda, has_discussion = _span_has_boxes(lines, index + 1)
+            if not has_agenda or not has_discussion:
+                errors.append(
+                    ValidationError(
+                        index + 1,
+                        "SANCTION_BOX_MISSING",
+                        "제재 의결 날짜 링크 아래에 안건 분석과 위원 논의가 있어야 합니다. "
+                        "의사록이 없으면 위원 논의는 미공개 한 줄입니다.",
+                        "error",
+                    )
+                )
+            continue
+        if _UNPUBLISHED_ITEM.match(line) and not _unpublished_has_agenda(lines, index + 1):
+            errors.append(
+                ValidationError(
+                    index + 1,
+                    "SANCTION_BOX_MISSING",
+                    "분기중 미보도 항목 아래에 안건 분석이 있어야 합니다.",
+                    "error",
+                )
+            )
+    return errors
+
+
+def validate_sanction_section(
+    lines: list[str],
+    path: Path,
+    cutoff: tuple[int, int],
+) -> list[ValidationError]:
+    """cutoff 이상 분기만 제재 의결 배치를 검사한다."""
+    quarter = quarter_key_from_filename(path)
+    if quarter is None or quarter < cutoff:
+        return []
+    return sanction_section_errors(lines)
+
+
+def validate_sanction_section_placement(lines: list[str], path: Path) -> list[ValidationError]:
+    """저장소 기준선 파일로 validate_sanction_section을 호출한다."""
+    quarter = quarter_key_from_filename(path)
+    if quarter is None:
+        return []
+    try:
+        cutoff = load_sanction_section_cutoff(sanction_section_cutoff_file())
+    except ValueError as exc:
+        return [ValidationError(1, "SANCTION_CUTOFF", str(exc), "error")]
+    return validate_sanction_section(lines, path, cutoff)
+
+
 def validate_file(filepath: Path, strict: bool) -> list[ValidationError]:
     """단일 파일 검증."""
     try:
@@ -1423,6 +1593,7 @@ def validate_file(filepath: Path, strict: bool) -> list[ValidationError]:
         validate_no_collapsible_note,
         validate_agenda_decision_sources,
         validate_minutes_sources,
+        validate_sanction_section_placement,
     ]:
         all_errors.extend(fn(lines, filepath))
     sanctions_root = Path(__file__).resolve().parent.parent / "downloads" / "sanctions"
