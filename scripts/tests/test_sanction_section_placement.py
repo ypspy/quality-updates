@@ -13,6 +13,7 @@ from validate_content import (
     validate_sanction_section_placement,
 )
 
+Q3_2023 = Path("docs/quality-updates/2023/2023-07-01_to_2023-09-30.md")
 Q4_2023 = Path("docs/quality-updates/2023/2023-10-01_to_2023-12-31.md")
 Q1_2024 = Path("docs/quality-updates/2024/2024-01-01_to_2024-03-31.md")
 REPO = Path(__file__).resolve().parents[2]
@@ -147,8 +148,8 @@ def test_appendix_copy_is_not_checked():
     assert validate_sanction_section(lines, Q4_2023, (2023, 4)) == []
 
 
-def test_repo_cutoff_is_2024_q1():
-    assert load_sanction_section_cutoff(REPO / "data" / "qu-sanction-section-from.txt") == (2024, 1)
+def test_repo_cutoff_is_2023_q4():
+    assert load_sanction_section_cutoff(REPO / "data" / "qu-sanction-section-from.txt") == (2023, 4)
 
 
 def test_cutoff_file_must_be_one_quarter_line(tmp_path: Path):
@@ -161,5 +162,6 @@ def test_cutoff_file_must_be_one_quarter_line(tmp_path: Path):
         load_sanction_section_cutoff(bad)
 
 
-def test_placement_uses_the_repo_cutoff_so_2023_press_passes():
-    assert validate_sanction_section_placement(_press_quarter(PRESS_ITEM), Q4_2023) == []
+def test_placement_uses_the_repo_cutoff():
+    assert validate_sanction_section_placement(_press_quarter(PRESS_ITEM), Q4_2023)
+    assert validate_sanction_section_placement(_press_quarter(PRESS_ITEM), Q3_2023) == []
