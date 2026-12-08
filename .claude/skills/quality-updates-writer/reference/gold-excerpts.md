@@ -5,7 +5,6 @@
 **Full gold (선택 참고, 판단 어려울 때만 — 전문 의무 아님):**
 - `docs/quality-updates/2026/2026-07-01_to_2026-09-30.md` (1순위 · 형태 골드셋)
 - `docs/quality-updates/2025/2025-10-01_to_2025-12-31.md` (보조)
-- `docs/quality-updates/2023/2023-04-01_to_2023-06-30.md` (보조)
 **DoD:** `docs-dev/summary-formats/`
 
 각 Excerpt는 원문을 **편집 없이** 복사한다. 출처만 메타로 적는다.
