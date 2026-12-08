@@ -184,6 +184,7 @@
 
         □ 보고 안건
 
+        - 제1호 2026년 제7회 회계기준위원회 회의록(The 7th KASB Meeting Minutes 2026)(보고후공개)
         - 제2호 IASB 공개초안 '위험경감회계'에 대한 국내 잠정 의견 및 의견조회 기간 연장(Tentative Consultation Results and Extension of the Comment Period on the IASB Exposure Draft 'Risk Mitigation Accounting (Proposed Amendments to IFRS 9 and IFRS 7)')
         - 제3호 한국채택국제회계기준 수정목록 26-1(Editorial corrections to K-IFRS (No.26-1))
         - 제4호 2025-2026 한국회계연구원 업무 보고(2025-2026 KARI Work Report)
