@@ -152,8 +152,8 @@ def test_appendix_copy_is_not_checked():
     assert validate_sanction_section(lines, Q4_2023, (2023, 4)) == []
 
 
-def test_repo_cutoff_is_2022_q3():
-    assert load_sanction_section_cutoff(REPO / "data" / "qu-sanction-section-from.txt") == (2022, 3)
+def test_repo_cutoff_is_2022_q2():
+    assert load_sanction_section_cutoff(REPO / "data" / "qu-sanction-section-from.txt") == (2022, 2)
 
 
 def test_cutoff_file_must_be_one_quarter_line(tmp_path: Path):
@@ -168,4 +168,4 @@ def test_cutoff_file_must_be_one_quarter_line(tmp_path: Path):
 
 def test_placement_uses_the_repo_cutoff():
     assert validate_sanction_section_placement(_press_quarter(PRESS_ITEM), Q3_2022)
-    assert validate_sanction_section_placement(_press_quarter(PRESS_ITEM), Q2_2022) == []
+    assert validate_sanction_section_placement(_press_quarter(PRESS_ITEM), Q2_2022)
