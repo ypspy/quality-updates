@@ -152,8 +152,8 @@ def test_appendix_copy_is_not_checked():
     assert validate_sanction_section(lines, Q4_2023, (2023, 4)) == []
 
 
-def test_repo_cutoff_is_2022_q1():
-    assert load_sanction_section_cutoff(REPO / "data" / "qu-sanction-section-from.txt") == (2022, 1)
+def test_repo_cutoff_is_2021_q4():
+    assert load_sanction_section_cutoff(REPO / "data" / "qu-sanction-section-from.txt") == (2021, 4)
 
 
 def test_cutoff_file_must_be_one_quarter_line(tmp_path: Path):
