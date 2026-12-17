@@ -208,11 +208,15 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 | 기준점 | 초기 `2026-Q3`(골드셋). 첫 **Activate/Test** → `2026-Q2` |
 | 트리거 | UI **PR merged → main**은 플랫폼상 OR라 **아무 main 머지**에도 기동될 수 있다. 실질 필터는 프롬프트 가드: 머지 기동 시 해당 PR에 라벨 **`QUBACKFILL`** 없으면 즉시 종료. 첫 체인은 Manual/Test/Activate(가드 예외). UI label AND는 신뢰하지 말고 끄는 것을 권장 |
 | 프롬프트 정본 | [backfill-automation-prompt.md](backfill-automation-prompt.md) |
-| 산출 | Format·완결성 DoD(+ Drive §6) Pass · G8–G9 후 **draft PR만** (제목 `backfill-YYYY-QN`, 라벨 `QUBACKFILL`). Drive empty면 PR 금지. 동시 백필 PR **1건** |
+| 산출 | Format·완결성 DoD(+ Drive §6) Pass · 원문 완독 재작성 Pass · G8–G9 후 **draft PR만** (제목 `backfill-YYYY-QN`, 라벨 `QUBACKFILL`). Drive empty면 PR 금지. 동시 백필 PR **1건** |
+| 완독 | 대상 분기 본문 요약 대상(기존 `!!! note` 포함, `no_summary`·`skip` 제외)은 **이번 런**에서 마커 첨부를 끝까지 읽고 노트를 다시 쓴다. HWP/HWPX 완독 = sidecar 본문. 정규 분기 프롬프트의 「read every marked attachment fully」와 같은 강도. 기존 노트를 원문 재독 없이 유지하면 **Fail**. 스킬 상태표 「완료 → 유지·보강」은 백필 대상 분기에 적용하지 않는다. 처리 기록 재사용은 **같은 첨부 집합을 이미 완독**한 기록일 때만. 기존 노트만 옮긴 기록은 완독 증거가 아니다. SUMMARIZE 슬림은 골드 컨텍스트 절감이며 원문 완독을 면제하지 않는다. PR 본문에 「다시 읽지 못해 기존 노트 유지」나 미독 목록이 있으면 draft PR·포인터 이동 금지 |
+| 접근 불가·sidecar (S3) | `<!-- 원문 접근 불가 -->`는 라이브 재수집, `convert_hwp_sidecars.py` 재변환, 게시판의 다른 조회 경로(빈 GET이면 POST 등)를 시도한 뒤에만 쓴다. 시도한 경로를 본문에 남긴다. 빈 게시판 응답은 sidecar 실패와 구분한다. 재시도 뒤에도 요약 대상 sidecar/원문이 없으면 그 항목을 미완으로 적고, **사용자가 해당 항목을 예외로 허용하기 전에는 draft PR과 포인터를 옮기지 않는다**. 예외는 사용자 말로만. 기존 노트를 유지한 채 PR을 여는 관행은 쓰지 않는다 |
+| 코멘트 | 사용자 코멘트가 특정 기관·절·항목을 적어도, 그 분기 본문 요약 대상 **전체**를 다시 본다. 지목 범위만 고치고 나머지를 유지하지 않는다 |
 | 제재 절 기준선 | [`data/qu-sanction-section-from.txt`](../../data/qu-sanction-section-from.txt) 한 줄 `YYYY-QN`. 그 분기 이상의 금융위 제목 중 `조사·감리결과`와 `사업보고서` 또는 `감사보고서`가 함께 있으면 `제재 의결`에 두고 안건 분석·위원 논의를 채운다. 내부회계 과태료처럼 그 단어가 없는 보도는 보도자료에 둔다. 2023년 페이지처럼 그 절이 없는 형태는 목표가 아니다. 기준선은 대상 분기부터 현재 기준선까지 통과할 때만 대상 분기로 내린다. 사이에 실패 분기가 있으면 PR을 열지 않고 포인터를 옮기지 않으며, 실패 분기를 보고하고 끝낸다 |
-| 한도 | V-249 **X = 2,000,000** 비캐시 Tokens. 소진 시 중단·사용자 보고 |
-| 금지 | 머지, force-push, 비밀값, vault `wiki/` 직접 쓰기, GrokBot, #184·#185 부활 |
-| 전문가 | draft PR 머지 여부만 결정 → **`QUBACKFILL` 유지 머지**가 다음 분기 트리거 |
+| 한도 | V-249 **X = 2,000,000** 비캐시 Tokens. 소진 시 중단·사용자 보고. 한도를 올리거나 무시하지 않는다. 한도 절감을 이유로 기존 노트를 유지한 채 PR을 열지 않는다 |
+| 금지 | 머지, force-push, 비밀값, vault `wiki/` 직접 쓰기, GrokBot, #184·#185 부활, 완독 Fail인데 draft PR·포인터 진행 |
+| 머지 전 확인 | 작성 세션과 분리된 **독립 점검 세션**이 대상 분기 원문 재작성·미독 0·접근 불가 시도 기록을 **Pass/Fail만** 기록한다. 코드·본문 수정, 푸시, PR 댓글 없음 (AGENTS.md §6.3). 세부는 7.2.2 |
+| 전문가 | draft PR 머지 여부만 결정 → **`QUBACKFILL` 유지 머지**가 다음 분기 트리거. 가이드 §2의 필수 칸은 머지 결정만 유지 |
 
 ### 7.2.1 사용자 UI 등록 체크리스트 (백필)
 
@@ -222,7 +226,22 @@ cd scripts && python -m crawler.kasb_meetings --dry-run --limit 3
 4. Prompt = [backfill-automation-prompt.md](backfill-automation-prompt.md) 펜스 안 텍스트 전체.
 5. Pull request = draft만. 머지 도구 없음. 백필 draft·머지 PR에 라벨 **`QUBACKFILL`**을 붙인다.
 6. **Enable은 사용자만.** 에이전트는 생성·Enable·재설정하지 않는다.
-7. 문서 머지 후 **Test/Activate 1회**로 `2026-Q2` draft PR을 받는다.
+7. 문서 머지 후 **Test/Activate 1회**로 `2026-Q2` draft PR을 받는다. 이미 Enable된 Automation은 정본 펜스가 바뀌면 사용자가 UI 프롬프트를 펜스 전체로 다시 붙이고 저장한다. Enable 유지. 에이전트는 이 단계를 하지 않는다. 정규 분기 Automation UI는 이 백필 정본과 섞지 않는다.
+
+### 7.2.2 머지 전 독립 점검 (백필)
+
+백필 draft를 머지하기 전, 작성 세션과 분리된 독립 점검 세션이 대상 분기를 확인한다. 가이드 §2와 G10의 필수 칸은 전문가의 머지 결정만이다. 이 점검은 그 칸을 전문가에게 올리지 않는다.
+
+확인:
+
+1. 대상 분기에서 요약 대상 노트가 이번 변경으로 원문 기준으로 다시 쓰였는지. 기존 `!!! note` 포함, `no_summary`·`skip` 제외.
+2. PR 본문의 이번 런 재독 목록. 「기존 노트 유지」나 미독 목록이 있으면 **Fail**.
+3. 남아 있는 `<!-- 원문 접근 불가 -->`마다 라이브 재수집, sidecar 재변환, 게시판의 다른 조회 경로 시도가 본문에 적혀 있는지.
+4. S3: 재시도 뒤에도 요약 대상 sidecar/원문이 없으면, 사용자 예외 허용이 있기 전에는 draft PR·포인터 이동이 없어야 한다. 허용이 없으면 **Fail**.
+
+기록은 Pass 또는 Fail만 남긴다. 점검 세션은 코드를 고치지 않고, 푸시하지 않으며, PR에 댓글을 달지 않는다. Fail이면 사용자가 다음을 정한다. 에이전트는 머지하지 않는다.
+
+이 기준은 정본이 `main`에 들어가고 사용자가 UI 프롬프트를 다시 붙인 뒤의 백필 런에 적용한다. 이미 열린 백필 draft(#265 등)는 UI 재부착 전이면 사용자 코멘트로 그 PR만 고친다. 이미 머지된 얇은 분기의 소급 재작성은 이 문서 변경의 범위가 아니다.
 
 Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](../superpowers/specs/2026-11-30-quarterly-raw-handoff-design.md). 백필 런도 동일 게이트를 쓴다. `wiki/` 작성은 vault/Kale 비범위.
 
@@ -247,6 +266,7 @@ Q3 위키·핸드오버: 볼트 raw 복사는 루틴 5a·G8·[handoff 스펙](..
 
 | 날짜 | 변경 |
 |------|------|
+| 2026-12-16 | 백필: 원문 재작성·기존 노트 유지는 Fail = draft PR·포인터 금지. 코멘트는 분기 전체 재독. sidecar S3. 머지 전 독립 점검 Pass/Fail. UI 재부착은 사용자. 밀도 검증기는 넣지 않음 |
 | 2026-12-07 | 백필 제재 절 기준선 `data/qu-sanction-section-from.txt`(초기 `2024-Q1`). 금융위 `조사·감리결과`는 `제재 의결` + 안건 분석·위원 논의. 사이에 실패 분기가 있으면 기준선·포인터를 내리지 않음 |
 | 2026-12-03 | T24/M5: Whale→PDF·`pending_whale` HWP→PDF 운영 경로 폐기. 완독·export는 sidecar만. 역사 `docs/project/records/*` 보존 |
 | 2026-12-03 | G9 Drive 완결(`verify_drive_raw_quarter`); 전문가 머지 G10. export Pass ≠ done; `storageQuotaExceeded` 우회 문서화 |
