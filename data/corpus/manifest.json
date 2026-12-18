@@ -1,6 +1,6 @@
 {
   "schema_version": "1.0.0",
-  "generated_at": "2026-12-18T15:06:10.898392+09:00",
+  "generated_at": "2026-12-18T15:36:15.782464+09:00",
   "item_count": 3363,
   "periods": [
     "2026-Q3",
@@ -60,5 +60,5 @@
     "2012-Q2",
     "2012-Q1"
   ],
-  "source_commit": "23e6c78692acf8b6fb318b5c048e3d2166c3b36d"
+  "source_commit": "8804a85e49f30b281a29df419e9d2b2452fcd2fe"
 }
