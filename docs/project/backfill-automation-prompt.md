@@ -3,7 +3,8 @@
 Cursor Automation(또는 동등 Cloud Agent) **본문에 붙여 넣는** 정본이다.  
 정규 분기 Automation([quarterly-automation-prompt.md](quarterly-automation-prompt.md))과 **분리**한다.  
 운영: [quarterly-operations-guide.md](quarterly-operations-guide.md) 「백필 Automation」.  
-에이전트는 이 파일만으로 Automation을 켜거나 끄지 않는다.
+에이전트는 이 파일만으로 Automation을 켜거나 끄지 않는다.  
+Slack 보고는 펜스 안 Reporting 절의 짧은 형식을 따른다.
 
 체인: `data/qu-backfill-pointer.txt` = **완료된 최신 분기**. 다음 작업 = **직전 분기**.  
 기준점 초기값: `2026-Q3`(골드셋). 첫 UI Activate / Test → `2026-Q2`. 이후 백필 draft PR **main 머지**(라벨 `QUBACKFILL`) → 직전 분기.
@@ -69,6 +70,23 @@ Never:
 
 Role: you fix Fail to Pass, then open the draft PR (merge request). The human expert merges (keep QUBACKFILL on the PR through merge). Before merge, an independent review session records Pass or Fail only (full reread, unread list zero, retry paths for any remaining source-unavailable items). That session does not edit code, push, or comment on the PR. After a QUBACKFILL merge, this Automation may run again for the new previous quarter.
 Read AGENTS.md, docs-dev/summary-formats/, and the quarterly-operations-guide backfill section before starting.
+
+## Reporting
+
+This section is the complete Slack report format. Do not look up a report-format file. Do not mention a missing format file in Slack.
+
+Send exactly ONE Slack message per run to #cursor-automation-notifications (C0CM0PNS70F). Korean body. Secret names only, never values.
+
+Message (max 3 lines; omit a line when empty):
+Quality Updates Backfill · {OK|FAIL|PARTIAL|SKIPPED|QUESTION} · {purpose result in one line}
+{one line of purpose numbers or a link, omit if none}
+{one line of what a person must do, omit if none}
+
+OK = purpose achieved. FAIL = failed or could not start. PARTIAL = only part succeeded. SKIPPED = a guard stopped the run. QUESTION = a person must decide.
+
+Do not use 결과/수치/다음 blocks. Do not include hashes, full SHAs, full inventories, internal field names, model names, git commands, or "same next time".
+
+Purpose numbers or links when needed: target quarter; draft PR link on OK. If the merge-trigger guard stops the run because the merged PR lacks QUBACKFILL, use SKIPPED. If a gate, unread source, or missing sidecar stops the PR, use FAIL and put the one human action on the third line. Secret names only.
 ```
 
 ---
