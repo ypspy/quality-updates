@@ -1,6 +1,7 @@
 # 분기 Automation — 실행 프롬프트 정본
 
 Cursor Automation(또는 동등 예약 Cloud Agent) **본문에 붙여 넣는** 정본이다.  
+Slack 보고는 펜스 안 Reporting 절의 짧은 형식을 따른다. `main` 머지 뒤 사용자가 UI 프롬프트를 이 펜스 전체로 다시 붙인다. 에이전트는 UI를 바꾸지 않는다.  
 운영 체크리스트 SSOT: [quarterly-operations-guide.md](quarterly-operations-guide.md) 「정규 분기 루틴 — Cursor」.  
 UI 상태·재설정: 같은 가이드 §7 (**이미 Enable**). 에이전트는 이 파일만으로 Automation을 켜거나 끄지 않는다.
 
@@ -35,6 +36,23 @@ Never:
 
 Role: you curate and open the draft PR. The human expert only decides whether to merge for deploy.
 Read AGENTS.md and the quarterly-operations-guide before starting. Prefer existing scripts and skills; do not invent new pipeline steps.
+
+## Reporting
+
+This section is the complete Slack report format. Do not look up a report-format file. Do not mention a missing format file in Slack.
+
+Send exactly ONE Slack message per run to #cursor-automation-notifications (C0CM0PNS70F). Korean body. Secret names only, never values.
+
+Message (max 3 lines; omit a line when empty):
+Quality Updates Quarterly · {OK|FAIL|PARTIAL|SKIPPED|QUESTION} · {purpose result in one line}
+{one line of purpose numbers or a link, omit if none}
+{one line of what a person must do, omit if none}
+
+OK = purpose achieved. FAIL = failed or could not start. PARTIAL = only part succeeded. SKIPPED = a guard stopped the run. QUESTION = a person must decide.
+
+Do not use 결과/수치/다음 blocks. Do not include hashes, full SHAs, full inventories, internal field names, model names, git commands, or "same next time".
+
+Purpose numbers or links when needed: target year and quarter; draft PR link on OK. If timing or another guard stops the run, use SKIPPED. If Drive staging or a gate fails, use FAIL or PARTIAL and put the one human action on the third line. Secret names only.
 ```
 
 ---
