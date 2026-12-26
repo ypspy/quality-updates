@@ -216,6 +216,55 @@ def validate_source_layout(lines: list[str], path: Path) -> list[ValidationError
     return errors
 
 
+SOURCE_MARKER_RE = re.compile(r"<!--\s*source:\s*([A-Za-z0-9_-]+)\|(.+?)\s*-->")
+_HWP_MARKER_KINDS = frozenset({"hwp", "hwpx", "hml"})
+_HWP_SUFFIXES = frozenset({".hwp", ".hwpx", ".hml"})
+
+
+def validate_source_type_extension(lines: list[str], path: Path) -> list[ValidationError]:
+    """source 마커 유형이 첨부 확장자와 맞는지 검사한다.
+
+    `.hwp` / `.hwpx` / `.hml` 경로를 `pdf` 등 다른 유형으로 적으면 sidecar
+    완독·export 게이트가 건너뛴다. 반대 방향(`hwp` 마커 + `.pdf`)도 막는다.
+    `pending` 과 확장자 없는 참조는 검사하지 않는다. `.hwp.pdf` 는 PDF다.
+    """
+    if path.name == "index.md":
+        return []
+    if "quality-updates" not in path.as_posix():
+        return []
+    errors: list[ValidationError] = []
+    for i, line in enumerate(lines):
+        matched = SOURCE_MARKER_RE.search(line)
+        if matched is None:
+            continue
+        kind = matched.group(1).lower()
+        ref = matched.group(2).strip()
+        suffix = Path(ref.split("?", 1)[0]).suffix.lower()
+        if not suffix:
+            continue
+        hwp_path = suffix in _HWP_SUFFIXES
+        hwp_kind = kind in _HWP_MARKER_KINDS
+        if hwp_path and not hwp_kind:
+            errors.append(
+                ValidationError(
+                    i + 1,
+                    "SOURCE_TYPE_EXT",
+                    f"source 유형 `{kind}` 이 첨부 확장자 `{suffix}` 와 다름 (hwp/hwpx/hml 마커 필요)",
+                    "error",
+                )
+            )
+        elif hwp_kind and suffix == ".pdf":
+            errors.append(
+                ValidationError(
+                    i + 1,
+                    "SOURCE_TYPE_EXT",
+                    f"source 유형 `{kind}` 이 첨부 확장자 `.pdf` 와 다름",
+                    "error",
+                )
+            )
+    return errors
+
+
 def validate_no_phase2(lines: list[str], path: Path) -> list[ValidationError]:
     """Phase 2 집계 요약 헤더 금지 (링크 note 접두어는 제외)."""
     if path.name == "index.md":
@@ -1589,6 +1638,7 @@ def validate_file(filepath: Path, strict: bool) -> list[ValidationError]:
         validate_date_format,
         validate_table_schema,
         validate_source_layout,
+        validate_source_type_extension,
         validate_no_phase2,
         validate_no_collapsible_note,
         validate_agenda_decision_sources,
