@@ -1,8 +1,26 @@
+import hashlib
 from pathlib import Path
 import pytest
 from convert_hwp_sidecars import collect_targets, main
 from hwp_sidecar import sidecar_path, write_hwp_sidecar
 from crawler.fss_hwp_text import HwpConvertError
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+
+# Live KASB files that dump a style name containing U+0001. pyhwp writes that
+# control character into an XML attribute, and lxml then rejects the dump.
+_KASB_XML_CONTROL_HWPS = (
+    (
+        "kasb_2019_accounting_policy_review.hwp",
+        "2dd469bbfc12d13929c97a15de2d218ca2302ee59e5e1d066990794e147f6d71",
+        ("회계정책 공시", "검토보고서", "2019. 11"),
+    ),
+    (
+        "kasb_2019_accounting_policy_draft.hwp",
+        "6902052360229a5e83b8424fb45983369aca8af6bfc0c6940c416dd193c8e0b5",
+        ("회계정책 공시", "검토보고서", "2019. 9. 20."),
+    ),
+)
 
 def test_sidecar_path_appends_md():
     assert sidecar_path(Path("downloads/a.hwp")) == Path("downloads/a.hwp.md")
@@ -90,3 +108,29 @@ def test_convert_hwp_sidecars_cli_failure(tmp_path, monkeypatch, capsys):
     out = capsys.readouterr().out
     assert code == 1
     assert f"fail {src.resolve()}: convert failed" in out
+
+
+@pytest.mark.parametrize("filename,sha256,needles", _KASB_XML_CONTROL_HWPS)
+def test_kasb_hwp_with_xml_control_char_writes_body_sidecar(
+    tmp_path, filename, sha256, needles
+):
+    pytest.importorskip("hwp5")
+    src = tmp_path / filename
+    data = (FIXTURES / filename).read_bytes()
+    assert hashlib.sha256(data).hexdigest() == sha256
+    src.write_bytes(data)
+    out = write_hwp_sidecar(src)
+    text = out.read_text(encoding="utf-8")
+    assert out == sidecar_path(src)
+    assert len(text.strip()) >= 80
+    for needle in needles:
+        assert needle in text
+
+
+def test_hwp_file_to_html_still_fails_non_ole(tmp_path):
+    from crawler.fss_hwp_text import hwp_file_to_html
+
+    src = tmp_path / "bad.hwp"
+    src.write_bytes(b"not-a-real-hwp")
+    with pytest.raises(HwpConvertError):
+        hwp_file_to_html(src, timeout=30)
