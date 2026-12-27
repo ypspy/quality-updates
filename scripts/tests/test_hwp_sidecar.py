@@ -134,3 +134,178 @@ def test_hwp_file_to_html_still_fails_non_ole(tmp_path):
     src.write_bytes(b"not-a-real-hwp")
     with pytest.raises(HwpConvertError):
         hwp_file_to_html(src, timeout=30)
+
+
+_ATTRIBUTE_CONTROL_ERROR = (
+    "lxml.etree.XMLSyntaxError: invalid character in attribute value, "
+    "line 2, column 503848"
+)
+_PCDATA_CONTROL_ERROR = (
+    "lxml.etree.XMLSyntaxError: PCDATA invalid Char value 1, line 2, column 10"
+)
+
+
+def test_xml_control_char_error_matches_attribute_and_pcdata():
+    from crawler.fss_hwp_text import _hwp5html_xml_control_char_error
+
+    assert _hwp5html_xml_control_char_error(_ATTRIBUTE_CONTROL_ERROR)
+    assert _hwp5html_xml_control_char_error(_PCDATA_CONTROL_ERROR)
+    assert not _hwp5html_xml_control_char_error(
+        "lxml.etree.XMLSyntaxError: Opening and ending tag mismatch"
+    )
+    assert not _hwp5html_xml_control_char_error("PCDATA invalid Char value 1")
+    assert not _hwp5html_xml_control_char_error("hwp5html exit 1")
+
+
+def test_hwp_file_to_html_pcdata_error_uses_sanitized_fallback(tmp_path, monkeypatch):
+    from crawler import fss_hwp_text
+
+    src = tmp_path / "note.hwp"
+    src.write_bytes(b"OLE")
+    seen = {}
+
+    def fail_run(command, cwd, timeout, check, capture_output):
+        assert "--html" in command
+        assert "hwp5txt" not in " ".join(command)
+
+        class Result:
+            returncode = 1
+            stderr = _PCDATA_CONTROL_ERROR.encode("utf-8")
+            stdout = b""
+
+        return Result()
+
+    def fake_fallback(path, timeout=90):
+        seen["path"] = Path(path)
+        seen["timeout"] = timeout
+        return "<html><body><p>본문 제어문자</p></body></html>"
+
+    monkeypatch.setattr(fss_hwp_text.subprocess, "run", fail_run)
+    monkeypatch.setattr(
+        fss_hwp_text, "hwp_file_to_html_from_sanitized_xml", fake_fallback
+    )
+    html = fss_hwp_text.hwp_file_to_html(src, timeout=12)
+    assert "본문 제어문자" in html
+    assert seen["path"] == src.resolve()
+    assert seen["timeout"] == 12
+
+
+def test_hwp_file_to_html_attribute_error_passes_timeout_to_fallback(
+    tmp_path, monkeypatch
+):
+    from crawler import fss_hwp_text
+
+    src = tmp_path / "note.hwp"
+    src.write_bytes(b"OLE")
+    seen = {}
+
+    def fail_run(command, cwd, timeout, check, capture_output):
+        class Result:
+            returncode = 1
+            stderr = _ATTRIBUTE_CONTROL_ERROR.encode("utf-8")
+            stdout = b""
+
+        return Result()
+
+    def fake_fallback(path, timeout=90):
+        seen["timeout"] = timeout
+        return "<html><body><p>속성 제어문자</p></body></html>"
+
+    monkeypatch.setattr(fss_hwp_text.subprocess, "run", fail_run)
+    monkeypatch.setattr(
+        fss_hwp_text, "hwp_file_to_html_from_sanitized_xml", fake_fallback
+    )
+    html = fss_hwp_text.hwp_file_to_html(src, timeout=45)
+    assert "속성 제어문자" in html
+    assert seen["timeout"] == 45
+
+
+def test_hwp_file_to_html_unrelated_xml_error_skips_fallback(tmp_path, monkeypatch):
+    from crawler import fss_hwp_text
+
+    src = tmp_path / "note.hwp"
+    src.write_bytes(b"OLE")
+
+    def fail_run(command, cwd, timeout, check, capture_output):
+        class Result:
+            returncode = 1
+            stderr = b"lxml.etree.XMLSyntaxError: Opening and ending tag mismatch"
+            stdout = b""
+
+        return Result()
+
+    def boom(*_args, **_kwargs):
+        raise AssertionError("sanitized fallback must not run")
+
+    monkeypatch.setattr(fss_hwp_text.subprocess, "run", fail_run)
+    monkeypatch.setattr(fss_hwp_text, "hwp_file_to_html_from_sanitized_xml", boom)
+    with pytest.raises(HwpConvertError, match="Opening and ending tag mismatch"):
+        fss_hwp_text.hwp_file_to_html(src, timeout=30)
+
+
+def test_sanitized_xml_fallback_runs_out_of_process_with_timeout(
+    tmp_path, monkeypatch
+):
+    from crawler import fss_hwp_text
+
+    src = tmp_path / "note.hwp"
+    src.write_bytes(b"OLE")
+    calls = []
+
+    def tracking_run(
+        command, cwd=None, timeout=None, check=False, capture_output=False, **kwargs
+    ):
+        calls.append(
+            {
+                "command": list(command),
+                "timeout": timeout,
+                "cwd": cwd,
+            }
+        )
+        if "--html" in command:
+            class Result:
+                returncode = 1
+                stderr = _PCDATA_CONTROL_ERROR.encode("utf-8")
+                stdout = b""
+
+            return Result()
+        out = Path(command[-1])
+        out.write_text("<html><body><p>우회 변환</p></body></html>", encoding="utf-8")
+
+        class Result:
+            returncode = 0
+            stderr = b""
+            stdout = b""
+
+        return Result()
+
+    monkeypatch.setattr(fss_hwp_text.subprocess, "run", tracking_run)
+    html = fss_hwp_text.hwp_file_to_html(src, timeout=33)
+    assert "우회 변환" in html
+    assert len(calls) == 2
+    assert calls[0]["timeout"] == 33
+    assert "--html" in calls[0]["command"]
+    assert "hwp5txt" not in " ".join(str(part) for part in calls[0]["command"])
+    assert calls[1]["timeout"] == 33
+    assert "--html" not in calls[1]["command"]
+    assert "hwp5txt" not in " ".join(str(part) for part in calls[1]["command"])
+
+
+def test_sanitized_xml_fallback_timeout_stops_hung_child(tmp_path, monkeypatch):
+    import subprocess
+    import sys
+    import time
+
+    from crawler import fss_hwp_text
+
+    src = tmp_path / "note.hwp"
+    src.write_bytes(b"OLE")
+
+    def hang_command(hwp_path, output):
+        return [sys.executable, "-c", "import time; time.sleep(30)"]
+
+    monkeypatch.setattr(fss_hwp_text, "sanitized_xml_fallback_command", hang_command)
+    started = time.monotonic()
+    with pytest.raises((HwpConvertError, subprocess.TimeoutExpired)):
+        fss_hwp_text.hwp_file_to_html_from_sanitized_xml(src, timeout=0.4)
+    assert time.monotonic() - started < 8

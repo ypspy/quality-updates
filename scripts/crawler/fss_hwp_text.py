@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import io
+import os
 import re
 import shutil
 import subprocess
@@ -48,15 +49,30 @@ def strip_xml10_illegal_chars(text: str) -> str:
 
 
 def _hwp5html_xml_control_char_error(detail: str) -> bool:
-    return "XMLSyntaxError" in detail and "invalid character" in detail
+    if "XMLSyntaxError" not in detail:
+        return False
+    return "invalid character" in detail or "PCDATA invalid Char value" in detail
 
 
-def hwp_file_to_html_from_sanitized_xml(path: Path) -> str:
-    """Dump pyhwp XML, strip illegal XML chars, then apply the hwp5html XSLT.
+def sanitized_xml_fallback_command(hwp_path: Path, output: Path) -> list[str]:
+    """Child process that dumps pyhwp XML, strips illegal chars, and writes HTML."""
+    return [
+        sys.executable,
+        "-c",
+        (
+            "import sys\n"
+            "from pathlib import Path\n"
+            "from crawler.fss_hwp_text import _hwp_sanitized_xml_to_html_inprocess\n"
+            "Path(sys.argv[2]).write_text("
+            "_hwp_sanitized_xml_to_html_inprocess(Path(sys.argv[1])), encoding='utf-8')\n"
+        ),
+        str(hwp_path),
+        str(output),
+    ]
 
-    ``hwp5html`` fails when a style name or other attribute contains a C0
-    control such as U+0001. The document body is still in the dump.
-    """
+
+def _hwp_sanitized_xml_to_html_inprocess(path: Path) -> str:
+    """Dump pyhwp XML, strip illegal XML chars, then apply the hwp5html XSLT."""
     import tempfile
 
     try:
@@ -89,12 +105,50 @@ def hwp_file_to_html_from_sanitized_xml(path: Path) -> str:
         return html_path.read_text(encoding="utf-8", errors="replace")
 
 
+def hwp_file_to_html_from_sanitized_xml(path: Path, timeout: float = 90) -> str:
+    """Run the sanitized-XML fallback in a child process with ``timeout``.
+
+    ``hwp5html`` fails when a style name, attribute, or body text contains a
+    C0 control such as U+0001. The document body is still in the dump.
+    """
+    import tempfile
+
+    source = Path(path).resolve()
+    scripts_dir = Path(__file__).resolve().parent.parent
+    env = os.environ.copy()
+    existing = env.get("PYTHONPATH", "")
+    env["PYTHONPATH"] = (
+        str(scripts_dir) if not existing else str(scripts_dir) + os.pathsep + existing
+    )
+    with tempfile.TemporaryDirectory(prefix="fss-hwp-xml-") as tmp:
+        out = Path(tmp) / "out.html"
+        completed = subprocess.run(
+            sanitized_xml_fallback_command(source, out),
+            cwd=str(scripts_dir),
+            timeout=timeout,
+            check=False,
+            capture_output=True,
+            env=env,
+        )
+        if completed.returncode != 0:
+            detail = (completed.stderr or completed.stdout or b"").decode(
+                "utf-8", "replace"
+            ).strip()
+            raise HwpConvertError(
+                detail or f"sanitized hwp5 xml exit {completed.returncode}"
+            )
+        if not out.is_file() or out.stat().st_size == 0:
+            raise HwpConvertError("sanitized hwp5 xml produced no html")
+        return out.read_text(encoding="utf-8", errors="replace")
+
+
 def hwp_file_to_html(path: Path, timeout: float = 90) -> str:
     """임시 디렉터리에서 hwp5html --html 을 실행하고 HTML 문자열을 돌려준다.
 
     변환 파일은 임시 디렉터리와 함께 지운다. 아카이브 폴더에는 남기지 않는다.
     hwp5html 이 XML 제어문자 때문에 실패하면 같은 pyhwp 덤프를 정제한 뒤
-    hwp5html XSLT 로 다시 HTML 을 만든다. 그래도 실패하면 변환 실패다.
+    hwp5html XSLT 로 다시 HTML 을 만든다. 우회 경로도 같은 timeout 을 쓰고
+    별도 프로세스에서 실행한다. 그래도 실패하면 변환 실패다.
     """
     import tempfile
 
@@ -111,7 +165,7 @@ def hwp_file_to_html(path: Path, timeout: float = 90) -> str:
         if completed.returncode != 0:
             detail = (completed.stderr or completed.stdout or b"").decode("utf-8", "replace").strip()
             if _hwp5html_xml_control_char_error(detail):
-                return hwp_file_to_html_from_sanitized_xml(source)
+                return hwp_file_to_html_from_sanitized_xml(source, timeout=timeout)
             raise HwpConvertError(detail or f"hwp5html exit {completed.returncode}")
         if not out.is_file():
             raise HwpConvertError("hwp5html produced no html")
