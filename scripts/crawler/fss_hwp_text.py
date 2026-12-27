@@ -7,14 +7,21 @@
 from __future__ import annotations
 
 import io
+import re
 import shutil
 import subprocess
 import sys
 import zipfile
+from contextlib import closing
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 from bs4 import BeautifulSoup
+
+# XML 1.0 Char, excluding the C0 controls that pyhwp may copy into attributes.
+_XML10_ILLEGAL_RE = re.compile(
+    "[^\u0009\u000A\u000D\u0020-\uD7FF\uE000-\uFFFD\U00010000-\U0010FFFF]"
+)
 
 
 class HwpConvertError(RuntimeError):
@@ -35,10 +42,59 @@ def hwp5html_command(hwp_path: Path, output: Path) -> list[str]:
     ]
 
 
+def strip_xml10_illegal_chars(text: str) -> str:
+    """Drop characters that XML 1.0 cannot carry in text or attributes."""
+    return _XML10_ILLEGAL_RE.sub("", text or "")
+
+
+def _hwp5html_xml_control_char_error(detail: str) -> bool:
+    return "XMLSyntaxError" in detail and "invalid character" in detail
+
+
+def hwp_file_to_html_from_sanitized_xml(path: Path) -> str:
+    """Dump pyhwp XML, strip illegal XML chars, then apply the hwp5html XSLT.
+
+    ``hwp5html`` fails when a style name or other attribute contains a C0
+    control such as U+0001. The document body is still in the dump.
+    """
+    import tempfile
+
+    try:
+        from hwp5.hwp5html import HTMLTransform
+        from hwp5.xmlmodel import Hwp5File
+    except ImportError as exc:
+        raise HwpConvertError(str(exc)) from exc
+
+    source = Path(path).resolve()
+    with tempfile.TemporaryDirectory(prefix="fss-hwp-xml-") as tmp:
+        xml_path = Path(tmp) / "hwp5.xml"
+        html_path = Path(tmp) / "out.html"
+        try:
+            with closing(Hwp5File(str(source))) as hwp5file:
+                with xml_path.open("wb") as handle:
+                    hwp5file.xmlevents().dump(handle)
+            cleaned = strip_xml10_illegal_chars(
+                xml_path.read_text(encoding="utf-8", errors="replace")
+            )
+            xml_path.write_text(cleaned, encoding="utf-8")
+            transform = HTMLTransform()
+            with html_path.open("wb") as handle:
+                transform.transform_xhwp5_to_xhtml(str(xml_path), handle)
+        except HwpConvertError:
+            raise
+        except Exception as exc:
+            raise HwpConvertError(str(exc) or type(exc).__name__) from exc
+        if not html_path.is_file() or html_path.stat().st_size == 0:
+            raise HwpConvertError("sanitized hwp5 xml produced no html")
+        return html_path.read_text(encoding="utf-8", errors="replace")
+
+
 def hwp_file_to_html(path: Path, timeout: float = 90) -> str:
     """임시 디렉터리에서 hwp5html --html 을 실행하고 HTML 문자열을 돌려준다.
 
     변환 파일은 임시 디렉터리와 함께 지운다. 아카이브 폴더에는 남기지 않는다.
+    hwp5html 이 XML 제어문자 때문에 실패하면 같은 pyhwp 덤프를 정제한 뒤
+    hwp5html XSLT 로 다시 HTML 을 만든다. 그래도 실패하면 변환 실패다.
     """
     import tempfile
 
@@ -54,6 +110,8 @@ def hwp_file_to_html(path: Path, timeout: float = 90) -> str:
         )
         if completed.returncode != 0:
             detail = (completed.stderr or completed.stdout or b"").decode("utf-8", "replace").strip()
+            if _hwp5html_xml_control_char_error(detail):
+                return hwp_file_to_html_from_sanitized_xml(source)
             raise HwpConvertError(detail or f"hwp5html exit {completed.returncode}")
         if not out.is_file():
             raise HwpConvertError("hwp5html produced no html")
