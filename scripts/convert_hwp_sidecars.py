@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import re
+import subprocess
 import sys
 from pathlib import Path
 
@@ -129,10 +130,7 @@ def main(argv: list[str] | None = None) -> int:
         try:
             write_hwp_sidecar(binary)
             print(f"ok {binary}")
-        except HwpConvertError as exc:
-            print(f"fail {binary}: {exc}")
-            all_ok = False
-        except OSError as exc:
+        except (HwpConvertError, OSError, subprocess.TimeoutExpired) as exc:
             print(f"fail {binary}: {exc}")
             all_ok = False
 
