@@ -64,6 +64,108 @@ def test_parse_skips_and_notes():
     assert nosum.summary_status == "no_summary"
 
 
+MULTI_SOURCE_MD = """---
+title: Test Q
+period_label: 2025-Q3
+period:
+  start: 2025-07-01
+  end: 2025-09-30
+---
+
+### 금융감독원
+
+#### 보도자료
+
+- (25-07-10) [복수 첨부](https://fss.or.kr/multi)
+
+    <!-- source: hwp|downloads/multi.hwp -->
+    <!-- source: pdf|downloads/multi.pdf -->
+
+    !!! note "주요 내용"
+
+        - (개요) 첨부 두 건을 읽고 요약함
+
+- (25-07-11) [단일 첨부](https://fss.or.kr/single)
+
+    <!-- source: pdf|downloads/single.pdf -->
+
+    !!! note "주요 내용"
+
+        - (개요) 첨부 한 건
+
+- (25-07-12) [요약 대기](https://fss.or.kr/pending)
+
+    <!-- source: pdf|downloads/a.pdf -->
+    <!-- source: pdf|downloads/b.pdf -->
+"""
+
+
+def test_parse_reads_every_source_marker_before_note():
+    _, items = parse_corpus_items(MULTI_SOURCE_MD, "docs/quality-updates/2025/multi.md")
+    multi = next(i for i in items if i.title == "복수 첨부")
+    assert multi.summary_status == "done"
+    assert multi.notes[0]["bullets"][0].startswith("(개요)")
+    assert multi.sources == [
+        {"type": "hwp", "ref": "downloads/multi.hwp"},
+        {"type": "pdf", "ref": "downloads/multi.pdf"},
+    ]
+    # Legacy `source` stays a single allowed object; first allowed marker is the PDF.
+    assert multi.source == {"type": "pdf", "ref": "downloads/multi.pdf"}
+
+    single = next(i for i in items if i.title == "단일 첨부")
+    assert single.summary_status == "done"
+    assert single.source == {"type": "pdf", "ref": "downloads/single.pdf"}
+    assert single.sources == [{"type": "pdf", "ref": "downloads/single.pdf"}]
+
+    pending = next(i for i in items if i.title == "요약 대기")
+    assert pending.summary_status == "undecided"
+    assert pending.notes == []
+    assert pending.sources == [
+        {"type": "pdf", "ref": "downloads/a.pdf"},
+        {"type": "pdf", "ref": "downloads/b.pdf"},
+    ]
+    assert pending.source == {"type": "pdf", "ref": "downloads/a.pdf"}
+    dumped = multi.to_dict()
+    assert dumped["source"] == multi.source
+    assert dumped["sources"] == multi.sources
+
+
+AGENDA_MULTI_SOURCE_MD = """---
+title: Test Q
+period_label: 2012-Q1
+period:
+  start: 2012-01-01
+  end: 2012-03-31
+---
+
+### 금융위원회
+
+- (12-01-06) [조사 조치](https://fsc.go.kr/agenda)
+
+    <!-- 의안: 증권선물위원회 증선위-1차 의결 제1호 -->
+    <!-- source: web|https://www.fsc.go.kr/no010101/70196 -->
+    <!-- source: local|downloads/sanctions/minutes.pdf -->
+
+    !!! note "주요 내용"
+
+        - (의결) 원안 의결함
+"""
+
+
+def test_parse_agenda_comment_then_multiple_sources():
+    _, items = parse_corpus_items(
+        AGENDA_MULTI_SOURCE_MD, "docs/quality-updates/2012/agenda.md"
+    )
+    item = items[0]
+    assert item.summary_status == "done"
+    assert item.notes[0]["bullets"] == ["(의결) 원안 의결함"]
+    assert item.sources == [
+        {"type": "web", "ref": "https://www.fsc.go.kr/no010101/70196"},
+        {"type": "local", "ref": "downloads/sanctions/minutes.pdf"},
+    ]
+    assert item.source == {"type": "web", "ref": "https://www.fsc.go.kr/no010101/70196"}
+
+
 def test_export_dry_run(tmp_path):
     root = Path(__file__).resolve().parent.parent.parent
     stats = export_corpus(dry_run=True)

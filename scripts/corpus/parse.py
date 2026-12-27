@@ -30,7 +30,9 @@ SOURCE_RE = re.compile(r"^\s*<!-- source:\s*([a-zA-Z0-9_-]+)\|(.+?)\s*-->")
 NOTE_START_RE = re.compile(r"^(\s+)([!?]{3})\s+note(?:\s+\"(.+?)\")?\s*$")
 TABLE_ROW_RE = re.compile(r"^\s+\|(.+)\|\s*$")
 
+# Corpus `source` historically emitted only these types. Every marker is kept in `sources`.
 ALLOWED_SOURCE_TYPES = {"pdf", "web", "clip", "url", "shot"}
+_SOURCE_TYPE_ALIASES = {"url": "web"}
 
 AGENCY_KEYWORDS = {
     "금융감독원": "금융감독원",
@@ -115,10 +117,82 @@ def _parse_note_block(lines: list[str], start: int, base_indent: int) -> tuple[N
     return note, i
 
 
-def _parse_link_state(lines: list[str], i: int) -> tuple[str, dict | None, list[NoteBlock], int]:
-    """Return (state, source, notes, next_index)."""
+def _normalize_source(src_type: str, src_ref: str) -> dict[str, str] | None:
+    src_type = _SOURCE_TYPE_ALIASES.get(src_type.strip(), src_type.strip())
+    src_ref = src_ref.strip()
+    if not src_type or not src_ref:
+        return None
+    return {"type": src_type, "ref": src_ref}
+
+
+def _legacy_source(sources: list[dict[str, str]]) -> dict[str, str] | None:
+    """Keep `source` as a single allowed `{type, ref}` object for existing MCP clients."""
+    for src in sources:
+        if src.get("type") in ALLOWED_SOURCE_TYPES:
+            return src
+    return None
+
+
+def _is_ignorable_comment(line: str) -> bool:
+    stripped = line.strip()
+    if not stripped.startswith("<!--") or stripped in {"<!-- skip -->", "<!-- no_summary -->"}:
+        return False
+    if SOURCE_RE.match(line) or PDF_RE.match(line) or SKIP_RE.match(stripped) or NO_SUMMARY_RE.match(stripped):
+        return False
+    return True
+
+
+def _skip_blanks_and_comments(lines: list[str], index: int) -> int:
+    while index < len(lines) and (lines[index].strip() == "" or _is_ignorable_comment(lines[index])):
+        index += 1
+    return index
+
+
+def _collect_source_markers(lines: list[str], start: int) -> tuple[list[dict[str, str]], int]:
+    """Read consecutive source / legacy pdf markers, allowing blank lines between them."""
+    sources: list[dict[str, str]] = []
+    seen: set[tuple[str, str]] = set()
+    index = start
+    while index < len(lines):
+        if lines[index].strip() == "":
+            look = index + 1
+            while look < len(lines) and lines[look].strip() == "":
+                look += 1
+            if look < len(lines) and (SOURCE_RE.match(lines[look]) or PDF_RE.match(lines[look])):
+                index = look
+                continue
+            break
+        src_match = SOURCE_RE.match(lines[index])
+        if src_match:
+            one = _normalize_source(src_match.group(1), src_match.group(2))
+            index += 1
+            if one:
+                key = (one["type"], one["ref"])
+                if key not in seen:
+                    seen.add(key)
+                    sources.append(one)
+            continue
+        pdf_match = PDF_RE.match(lines[index])
+        if pdf_match:
+            one = _normalize_source("pdf", pdf_match.group(1))
+            index += 1
+            if one:
+                key = (one["type"], one["ref"])
+                if key not in seen:
+                    seen.add(key)
+                    sources.append(one)
+            continue
+        break
+    return sources, index
+
+
+def _parse_link_state(
+    lines: list[str], i: int
+) -> tuple[str, dict | None, list[dict[str, str]], list[NoteBlock], int]:
+    """Return (state, source, sources, notes, next_index)."""
     state = "undecided"
     source: dict | None = None
+    sources: list[dict[str, str]] = []
     notes: list[NoteBlock] = []
     j = i + 1
 
@@ -126,26 +200,27 @@ def _parse_link_state(lines: list[str], i: int) -> tuple[str, dict | None, list[
         j += 1
 
     if j >= len(lines):
-        return state, source, notes, j
+        return state, source, sources, notes, j
 
     next_line = lines[j]
     if SKIP_RE.match(next_line.strip()):
-        return "skip", None, notes, j + 1
+        return "skip", None, sources, notes, j + 1
     if NO_SUMMARY_RE.match(next_line.strip()):
-        return "no_summary", None, notes, j + 1
+        return "no_summary", None, sources, notes, j + 1
 
-    if SOURCE_RE.match(next_line):
-        src_type, src_ref = SOURCE_RE.match(next_line).groups()
-        src_type = src_type.strip()
-        src_ref = src_ref.strip()
-        if src_type == "url":
-            src_type = "web"
-        if src_type in ALLOWED_SOURCE_TYPES:
-            source = {"type": src_type, "ref": src_ref}
+    # Agenda labels and similar comments may sit between the link and its sources.
+    scan = _skip_blanks_and_comments(lines, j)
+    if scan < len(lines) and SKIP_RE.match(lines[scan].strip()):
+        return "skip", None, sources, notes, scan + 1
+    if scan < len(lines) and NO_SUMMARY_RE.match(lines[scan].strip()):
+        return "no_summary", None, sources, notes, scan + 1
+
+    if scan < len(lines) and (SOURCE_RE.match(lines[scan]) or PDF_RE.match(lines[scan])):
+        sources, after = _collect_source_markers(lines, scan)
+        source = _legacy_source(sources)
+        if sources:
             state = "needs_summary"
-        k = j + 1
-        while k < len(lines) and lines[k].strip() == "":
-            k += 1
+        k = _skip_blanks_and_comments(lines, after)
         if k < len(lines):
             note_m = NOTE_START_RE.match(lines[k])
             if note_m:
@@ -153,22 +228,26 @@ def _parse_link_state(lines: list[str], i: int) -> tuple[str, dict | None, list[
                 if note:
                     notes.append(note)
                     state = "done"
-                return state, source, notes, k
-        return state, source, notes, j + 1
-
-    if PDF_RE.match(next_line):
-        ref = PDF_RE.match(next_line).group(1).strip()
-        source = {"type": "pdf", "ref": ref}
-        return "needs_summary", source, notes, j + 1
+                return state, source, sources, notes, k
+        return state, source, sources, notes, after
 
     note_m = NOTE_START_RE.match(next_line)
     if note_m:
         note, k = _parse_note_block(lines, j, len(note_m.group(1)) + 4)
         if note:
             notes.append(note)
-        return "done", source, notes, k
+        return "done", source, sources, notes, k
 
-    return state, source, notes, j
+    # Note may follow a leading comment with no source marker.
+    if scan < len(lines):
+        note_m = NOTE_START_RE.match(lines[scan])
+        if note_m:
+            note, k = _parse_note_block(lines, scan, len(note_m.group(1)) + 4)
+            if note:
+                notes.append(note)
+            return "done", source, sources, notes, k
+
+    return state, source, sources, notes, j
 
 
 def infer_period_from_filename(filename: str) -> tuple[str, dict[str, str]]:
@@ -230,7 +309,7 @@ def parse_corpus_items(
             continue
 
         date, title, url = link_match.groups()
-        state, source, notes, next_i = _parse_link_state(lines, i)
+        state, source, sources, notes, next_i = _parse_link_state(lines, i)
         i = next_i
 
         if state == "skip":
@@ -263,6 +342,7 @@ def parse_corpus_items(
                 url=url,
                 summary_status=summary_status,
                 source=source,
+                sources=sources,
                 notes=note_dicts,
                 source_doc=source_doc,
                 public_page=public_page,

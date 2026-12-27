@@ -33,6 +33,7 @@ class CorpusItem:
     source_doc: str
     subsection: str = ""
     source: dict[str, str] | None = None
+    sources: list[dict[str, str]] = field(default_factory=list)
     notes: list[dict[str, Any]] = field(default_factory=list)
     public_page: str = ""
 
@@ -40,6 +41,8 @@ class CorpusItem:
         d = asdict(self)
         if d.get("source") is None:
             del d["source"]
+        if not d.get("sources"):
+            del d["sources"]
         if not d.get("subsection"):
             del d["subsection"]
         if not d.get("public_page"):
