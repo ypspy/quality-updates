@@ -110,6 +110,35 @@ def test_convert_hwp_sidecars_cli_failure(tmp_path, monkeypatch, capsys):
     assert f"fail {src.resolve()}: convert failed" in out
 
 
+def test_convert_hwp_sidecars_cli_timeout_continues_to_next_file(
+    tmp_path, monkeypatch, capsys
+):
+    import subprocess
+
+    first = tmp_path / "slow.hwp"
+    second = tmp_path / "next.hwp"
+    first.write_bytes(b"OLE")
+    second.write_bytes(b"OLE")
+
+    def convert_or_timeout(binary, **kwargs):
+        path = Path(binary)
+        if path.name == "slow.hwp":
+            raise subprocess.TimeoutExpired(cmd="hwp5html", timeout=5)
+        out = sidecar_path(path)
+        out.write_text("hello world " + ("x" * 80) + "\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr("convert_hwp_sidecars.write_hwp_sidecar", convert_or_timeout)
+    code = main([str(first), str(second)])
+    out = capsys.readouterr().out
+    assert code == 1
+    assert f"fail {first.resolve()}:" in out
+    assert "TimeoutExpired" in out or "timed out" in out
+    assert f"ok {second.resolve()}" in out
+    assert sidecar_path(second.resolve()).is_file()
+    assert not sidecar_path(first.resolve()).is_file()
+
+
 @pytest.mark.parametrize("filename,sha256,needles", _KASB_XML_CONTROL_HWPS)
 def test_kasb_hwp_with_xml_control_char_writes_body_sidecar(
     tmp_path, filename, sha256, needles
