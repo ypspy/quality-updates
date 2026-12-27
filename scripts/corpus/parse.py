@@ -27,7 +27,7 @@ SKIP_RE = re.compile(r"^<!-- skip -->")
 NO_SUMMARY_RE = re.compile(r"^<!-- no_summary -->")
 PDF_RE = re.compile(r"^\s*<!-- pdf: (.+?) -->")
 SOURCE_RE = re.compile(r"^\s*<!-- source:\s*([a-zA-Z0-9_-]+)\|(.+?)\s*-->")
-NOTE_START_RE = re.compile(r"^(\s+)([!?]{3})\s+note(?:\s+\"(.+?)\")?\s*$")
+NOTE_START_RE = re.compile(r"^(\s+)([!?]{3})\s+(?:note|info)(?:\s+\"(.+?)\")?\s*$")
 TABLE_ROW_RE = re.compile(r"^\s+\|(.+)\|\s*$")
 
 # Corpus `source` historically emitted only these types. Every marker is kept in `sources`.
@@ -68,6 +68,7 @@ def _parse_note_block(lines: list[str], start: int, base_indent: int) -> tuple[N
     title = m.group(3) or "주요 내용"
     bullets: list[str] = []
     tables: list[list[str]] = []
+    paragraphs: list[str] = []
     i = start + 1
     current_table: list[str] | None = None
 
@@ -81,6 +82,9 @@ def _parse_note_block(lines: list[str], start: int, base_indent: int) -> tuple[N
         if indent < base_indent and stripped:
             break
         if LINK_RE.match(line) or SECTION_RE.match(line):
+            break
+        # A sibling admonition belongs to the same item as a following note.
+        if indent == base_indent - 4 and NOTE_START_RE.match(line):
             break
 
         if TABLE_ROW_RE.match(line):
@@ -101,6 +105,7 @@ def _parse_note_block(lines: list[str], start: int, base_indent: int) -> tuple[N
             continue
 
         if indent >= base_indent and stripped:
+            paragraphs.append(stripped)
             i += 1
             continue
         break
@@ -113,8 +118,29 @@ def _parse_note_block(lines: list[str], start: int, base_indent: int) -> tuple[N
         title=title,
         bullets=bullets,
         tables=tables,
+        paragraphs=paragraphs,
     )
     return note, i
+
+
+def _append_following_notes(
+    lines: list[str], index: int, notes: list[NoteBlock]
+) -> tuple[list[NoteBlock], int]:
+    """Append consecutive sibling note/info blocks after the first note."""
+    k = index
+    while True:
+        look = k
+        while look < len(lines) and lines[look].strip() == "":
+            look += 1
+        if look >= len(lines):
+            return notes, k
+        note_m = NOTE_START_RE.match(lines[look])
+        if not note_m:
+            return notes, k
+        note, k = _parse_note_block(lines, look, len(note_m.group(1)) + 4)
+        if not note:
+            return notes, look
+        notes.append(note)
 
 
 def _normalize_source(src_type: str, src_ref: str) -> dict[str, str] | None:
@@ -227,6 +253,7 @@ def _parse_link_state(
                 note, k = _parse_note_block(lines, k, len(note_m.group(1)) + 4)
                 if note:
                     notes.append(note)
+                    notes, k = _append_following_notes(lines, k, notes)
                     state = "done"
                 return state, source, sources, notes, k
         return state, source, sources, notes, after
@@ -236,6 +263,7 @@ def _parse_link_state(
         note, k = _parse_note_block(lines, j, len(note_m.group(1)) + 4)
         if note:
             notes.append(note)
+            notes, k = _append_following_notes(lines, k, notes)
         return "done", source, sources, notes, k
 
     # Note may follow a leading comment with no source marker.
@@ -245,6 +273,7 @@ def _parse_link_state(
             note, k = _parse_note_block(lines, scan, len(note_m.group(1)) + 4)
             if note:
                 notes.append(note)
+                notes, k = _append_following_notes(lines, k, notes)
             return "done", source, sources, notes, k
 
     return state, source, sources, notes, j
@@ -325,6 +354,7 @@ def parse_corpus_items(
                 "title": n.title,
                 "bullets": n.bullets,
                 **({"tables": n.tables} if n.tables else {}),
+                **({"paragraphs": n.paragraphs} if n.paragraphs else {}),
             }
             for n in notes
         ]

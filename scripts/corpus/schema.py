@@ -17,6 +17,7 @@ class NoteBlock:
     title: str
     bullets: list[str] = field(default_factory=list)
     tables: list[list[str]] = field(default_factory=list)
+    paragraphs: list[str] = field(default_factory=list)
 
 
 @dataclass
