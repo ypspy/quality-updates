@@ -166,6 +166,121 @@ def test_parse_agenda_comment_then_multiple_sources():
     assert item.source == {"type": "web", "ref": "https://www.fsc.go.kr/no010101/70196"}
 
 
+FOLLOWING_NOTES_MD = """---
+title: Test Q
+period_label: 2025-Q4
+period:
+  start: 2025-10-01
+  end: 2025-12-31
+---
+
+### 금융위원회
+
+#### 제재 의결
+
+- (25-10-01) [조사·감리결과 조치](https://fsc.go.kr/sanction)
+
+    <!-- source: pdf|downloads/sanctions/minutes.pdf -->
+
+    !!! note "조사·감리결과 최종 과징금 부과"
+
+        | 회사명 | 과징금 |
+        |------|------|
+        | A社 | 10백만원 |
+
+    !!! info "안건 분석"
+
+        - (출처) 의결서 제1호
+        - (의결 1) 원안 의결함
+
+    !!! note "위원 논의"
+
+        - (출처) 의사록 제1호
+        - (의결) 질의 없이 원안 의결함
+
+- (25-10-02) [다음 항목](https://fsc.go.kr/next)
+
+    !!! note "주요 내용"
+
+        - (개요) 다음 항목의 첫 노트만 이 항목에 속함
+"""
+
+
+def test_parse_keeps_following_notes_in_document_order():
+    _, items = parse_corpus_items(
+        FOLLOWING_NOTES_MD, "docs/quality-updates/2025/following.md"
+    )
+    item = next(i for i in items if i.title == "조사·감리결과 조치")
+    assert item.summary_status == "done"
+    assert [n["title"] for n in item.notes] == [
+        "조사·감리결과 최종 과징금 부과",
+        "안건 분석",
+        "위원 논의",
+    ]
+    first = item.notes[0]
+    assert first["admonition"] == "!!!"
+    assert first["bullets"] == []
+    assert first["tables"]
+    assert item.notes[1]["admonition"] == "!!!"
+    assert item.notes[1]["bullets"][0].startswith("(출처)")
+    assert item.notes[2]["bullets"][1].startswith("(의결)")
+    nxt = next(i for i in items if i.title == "다음 항목")
+    assert len(nxt.notes) == 1
+    assert nxt.notes[0]["title"] == "주요 내용"
+    dumped = item.to_dict()
+    assert dumped["notes"][0]["title"] == first["title"]
+    assert dumped["notes"][0]["bullets"] == first["bullets"]
+    assert dumped["notes"][0]["tables"] == first["tables"]
+
+
+PARAGRAPH_NOTE_MD = """---
+title: Test Q
+period_label: 2023-Q1
+period:
+  start: 2023-01-01
+  end: 2023-03-31
+---
+
+### 금융감독원
+
+#### 보도자료
+
+- (23-03-12) [심사 감리 결과](https://fss.or.kr/paragraph)
+
+    <!-- source: pdf|downloads/review.pdf -->
+
+    !!! note "주요 내용"
+
+        금융감독원은 상장회사 147사 실적을 공개함. 지적률 56.5%.
+
+        ??? info "참고 심사·감리 지적사례(요지)"
+
+            (검색경로) 금융감독원 심사·감리 지적사례
+
+            1. 사모펀드 이용 자금 횡령
+"""
+
+
+def test_parse_captures_paragraph_only_note_text():
+    _, items = parse_corpus_items(
+        PARAGRAPH_NOTE_MD, "docs/quality-updates/2023/paragraph.md"
+    )
+    item = items[0]
+    assert item.summary_status == "done"
+    assert len(item.notes) == 1
+    note = item.notes[0]
+    assert note["title"] == "주요 내용"
+    assert note["bullets"] == []
+    assert not note.get("tables")
+    paragraphs = note.get("paragraphs") or []
+    assert paragraphs
+    assert any("상장회사 147사" in p for p in paragraphs)
+    assert any("사모펀드 이용 자금 횡령" in p for p in paragraphs)
+    dumped = item.to_dict()
+    assert dumped["notes"][0]["bullets"] == []
+    assert dumped["notes"][0]["paragraphs"] == paragraphs
+
+
 def test_export_dry_run(tmp_path):
     root = Path(__file__).resolve().parent.parent.parent
     stats = export_corpus(dry_run=True)

@@ -59,6 +59,7 @@ def _item_text(item: dict[str, Any]) -> str:
     parts = [item.get("title", "")]
     for note in item.get("notes") or []:
         parts.extend(note.get("bullets") or [])
+        parts.extend(note.get("paragraphs") or [])
         for table in note.get("tables") or []:
             parts.extend(table)
     return "\n".join(parts).lower()
@@ -98,6 +99,8 @@ def search_regulatory_updates(
         notes = item.get("notes") or []
         if notes and notes[0].get("bullets"):
             snippet = notes[0]["bullets"][0][:120]
+        elif notes and notes[0].get("paragraphs"):
+            snippet = notes[0]["paragraphs"][0][:120]
 
         results.append(
             {
